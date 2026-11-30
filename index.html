@@ -8116,6 +8116,44 @@ const LAB_BIO_DEVICES = [
  'Blood bank refrigerator','Plasma freezer','Ultra-low freezer (-80 °C)','Platelet agitator / incubator',
  'Tissue processor','Microtome','Slide stainer','Embedding station'
 ];
+/* ===== DEPARTMENT-SPECIFIC BIOMEDICAL DEVICE LISTS (Radiology, Operating Theatre) ===== */
+const RADIO_BIO_DEVICES = [
+ 'X-ray machine (fixed)','Mobile X-ray unit','X-ray generator / control console','C-arm fluoroscopy','Fluoroscopy unit',
+ 'CT scanner','MRI scanner','Ultrasound machine','Doppler ultrasound','Mammography unit','Panoramic / dental X-ray',
+ 'DEXA bone densitometer','Digital radiography (DR) detector','CR reader (computed radiography)','Film processor / dry imager',
+ 'Contrast injector','PACS workstation','Radiology viewing box / diagnostic monitor','Lead apron rack','Radiation dosimeter / survey meter'
+];
+const OT_BIO_DEVICES = [
+ 'Anesthesia workstation','Anesthesia ventilator','Vaporizer','Gas monitor / capnograph','Operating table','Surgical light (ceiling)',
+ 'Surgical light (mobile)','Electrosurgical unit (diathermy)','Patient monitor','Defibrillator','Suction unit','Infusion pump','Syringe pump',
+ 'Laparoscopy tower','Endoscope / camera system','Arthroscopy system','Surgical microscope','Surgical drill / saw','Tourniquet unit',
+ 'Fluid / blood warmer','Patient warming system','C-arm (theatre)','Instrument washer / disinfector','Autoclave (CSSD)','Pulse oximeter','Medical gas pendant'
+];
+/* To add another department later, just add one line here */
+const DEPT_BIO_DEVICES = {
+    'RADIOLOGY':         { icon: '☢️', label: 'Radiology equipment',          list: RADIO_BIO_DEVICES },
+    'OPERATING THEATRE': { icon: '🔪', label: 'Operating Theatre equipment', list: OT_BIO_DEVICES }
+};
+function deptBioConfig_(dept) { return DEPT_BIO_DEVICES[normalizeText(dept)] || null; }
+function deptRegroupTypeSelect_(select, cfg, deptUsed) {
+    select.innerHTML = '<option value="" disabled selected>— Choose ' + cfg.label.toLowerCase() + ' —</option>';
+    const placed = new Set();
+    const g = document.createElement('optgroup'); g.label = cfg.icon + ' ' + cfg.label;
+    cfg.list.forEach(d => {
+        const o = document.createElement('option'); o.value = d; o.textContent = d; g.appendChild(o);
+        placed.add(normalizeText(d));
+    });
+    select.appendChild(g);
+    const extra = Array.from(new Set(deptUsed || [])).filter(t => t && !placed.has(normalizeText(t))).sort();
+    if (extra.length) {
+        const g2 = document.createElement('optgroup'); g2.label = '🗂️ Already in this department';
+        extra.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = t; g2.appendChild(o); });
+        select.appendChild(g2);
+    }
+    const n = document.createElement('option'); n.value = '__NEW__';
+    n.textContent = '➕ Not in the list — add a new unit…';
+    select.appendChild(n);
+}
 /* Type dropdown for biomedical equipment in the LABORATORY department */
 function labRegroupTypeSelect_(select, labUsed) {
     select.innerHTML = '<option value="" disabled selected>— Choose laboratory equipment —</option>';
@@ -8239,6 +8277,7 @@ const TYPES_BY_CATEGORY = {
         select.appendChild(newOpt);
 
         if (category === 'biomedical') {
+    const _deptCfg = deptBioConfig_(selectedDept);
     if (isLabDept_(selectedDept)) {
         let labUsed = [];
         try {
@@ -8247,6 +8286,15 @@ const TYPES_BY_CATEGORY = {
                 .map(a => a.type);
         } catch (e) { }
         labRegroupTypeSelect_(select, labUsed);
+    } else if (_deptCfg) {
+        // Radiology / Operating Theatre → ONLY their own suggestions
+        let deptUsed = [];
+        try {
+            deptUsed = (await fetchAllInventory())
+                .filter(a => normalizeText(a.dept) === normalizeText(selectedDept) && (a.equipCategory || getCategoryForType(a.type)) === 'biomedical')
+                .map(a => a.type);
+        } catch (e) { }
+        deptRegroupTypeSelect_(select, _deptCfg, deptUsed);
     } else {
         bioRegroupTypeSelect(select, existing);
     }
