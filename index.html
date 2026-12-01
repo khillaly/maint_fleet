@@ -6278,6 +6278,24 @@ body[class*="theme-"] .notif-bell:hover{ border-color:var(--t2); background:var(
             </div>
         </div>
     </div>
+    <style>
+#loginBusy{display:none;position:fixed;inset:0;z-index:10000;background:rgba(10,30,50,.78);backdrop-filter:blur(4px);align-items:center;justify-content:center;flex-direction:column;gap:16px;color:#fff;font-weight:700;font-size:1.1rem;text-shadow:0 1px 3px #000}
+#loginBusy.show{display:flex}
+#loginBusy .lb-spin{width:56px;height:56px;border:5px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:btnSpin .8s linear infinite}
+</style>
+<div id="loginBusy">
+    <div class="lb-spin"></div>
+    <div id="loginBusyText">Signing you in…</div>
+    <div style="font-size:.8rem;font-weight:500;opacity:.85;">Please wait, do not click again</div>
+</div>
+<script>
+(function(){
+  window.showLoginBusy=function(t){var b=document.getElementById('loginBusy');if(!b)return;if(t)document.getElementById('loginBusyText').textContent=t;b.classList.add('show');};
+  window.hideLoginBusy=function(){var b=document.getElementById('loginBusy');if(b)b.classList.remove('show');};
+  // After the reload, keep the overlay up while the session is restored
+  try{ if(sessionStorage.getItem('chub_ref_session_v5') && !/[?&]refinfo=/.test(location.search)) window.showLoginBusy('Loading your workspace…'); }catch(e){}
+})();
+</script>
     <!-- ============ LOGIN MODAL ============ -->
     <div class="modal-overlay show" id="loginModal">
         <div class="modal-box" style="max-width:420px;text-align:center;">
@@ -7762,7 +7780,7 @@ body[class*="theme-"] .notif-bell:hover{ border-color:var(--t2); background:var(
                         JSON.stringify({ ...sessionPayload, time: Date.now() }));
                     sessionStorage.setItem(FRESH_FLAG, '1');
                 } catch (e) { }
-                await clearAppCaches();
+                await Promise.race([clearAppCaches(), new Promise(r => setTimeout(r, 3000))]);
                 // cache-busting reload (bypasses HTTP cache)
                 const u = new URL(window.location.href);
                 u.searchParams.set('_v', Date.now());
@@ -23784,6 +23802,7 @@ function urlBase64ToUint8Array(base64String) {
                     recordLoginActivity(p.name).catch(() => {});
 
                     loginModal.classList.remove('show');
+                    window.hideLoginBusy && window.hideLoginBusy();
                     showStatus('👋 Welcome ' + p.name, true);
 
                     ensureDepartmentsLoaded().catch(() => { });
@@ -23896,6 +23915,7 @@ function urlBase64ToUint8Array(base64String) {
                     }
                 } catch (err) {
                     console.error('[unlockApp] Error:', err);
+                    window.hideLoginBusy && window.hideLoginBusy();
                 } finally {
                     // Always reset the button in case it was left in a loading state
                     const loginBtn = document.getElementById('loginBtn');
@@ -23967,6 +23987,7 @@ if (_ugBtn) _ugBtn.style.display = 'none';
                 document.getElementById('sidebarOverlay')?.classList.remove('show');
             }
             loginBtn.addEventListener('click', async function () {
+                if (loginBtn.disabled) return;
                 const role = loginRoleSelect.value;
                 const pin = loginPinInput.value.trim();
                 loginError.textContent = '';
@@ -24442,6 +24463,7 @@ const t = _pd ? _pd.getTime() : NaN;
 
             /* Gate the login flow behind a 6-digit TOTP check when enabled */
             async function completeLoginAfter2FA(sessionPayload) {
+                window.showLoginBusy && window.showLoginBusy('Signing you in…');
                 // If we already reloaded once for this login, just continue normally.
                 if (sessionStorage.getItem(FRESH_FLAG) === '1') {
                     sessionStorage.removeItem(FRESH_FLAG);
@@ -26413,9 +26435,9 @@ const curs = curAll.filter(c =>
             LIVE_USERS = users;
             sessionStorage.removeItem(FRESH_FLAG);   // fresh reload already done
             await unlockApp(s);
-        } else clearSession();
+        } else { clearSession(); window.hideLoginBusy && window.hideLoginBusy(); }
     }
-} catch (e) { console.warn('session restore', e); }
+} catch (e) { console.warn('session restore', e); window.hideLoginBusy && window.hideLoginBusy(); }
                 setTimeout(() => { try { flushQueue(); } catch (e) { } }, 2000);
             });
 
