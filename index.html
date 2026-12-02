@@ -4954,10 +4954,11 @@ body[class*="theme-"] .notif-bell:hover{ border-color:var(--t2); background:var(
                         <div class="filter-chip" data-status="paused">⏸️ Paused</div>
                         <div class="filter-chip" data-status="completed">📸 Awaiting Verification</div>
                         <div class="filter-chip" data-status="verified">✅ Verified</div>
-                        <div class="filter-chip" data-status="rejected">❌ Rejected</div>
-                        <div class="filter-chip" data-status="all">📋 All</div>
-                    </div>
-                    <div id="techTaskList">
+                       <div class="filter-chip" data-status="rejected">❌ Rejected</div>
+<div class="filter-chip" data-status="escalated">⚠️ Escalated (history)</div>
+<div class="filter-chip" data-status="all">📋 All</div>
+</div>
+<div id="techTaskList">
                         <div class="info-loading" style="text-align:center;padding:20px;color:#9cb9d0;">⏳ Loading…</div>
                     </div>
                 </div>
@@ -5090,10 +5091,11 @@ body[class*="theme-"] .notif-bell:hover{ border-color:var(--t2); background:var(
                     <div class="filter-selector" id="icTaskFilterBar" style="margin-bottom:12px;">
                         <div class="filter-chip active" data-status="open">🔧 Open</div>
                         <div class="filter-chip" data-status="completed">📸 Awaiting Verification</div>
-                        <div class="filter-chip" data-status="verified">✅ Verified</div>
-                        <div class="filter-chip" data-status="all">📋 All</div>
-                    </div>
-                    <div id="icTaskList">
+                       <div class="filter-chip" data-status="verified">✅ Verified</div>
+<div class="filter-chip" data-status="escalated">⚠️ Escalated (history)</div>
+<div class="filter-chip" data-status="all">📋 All</div>
+</div>
+<div id="icTaskList">
                         <div class="info-loading" style="text-align:center;padding:20px;color:#9cb9d0;">⏳ Loading…</div>
                     </div>
                 </div>
@@ -5373,7 +5375,29 @@ body[class*="theme-"] .notif-bell:hover{ border-color:var(--t2); background:var(
                         </div>
                     </div>
                 </div>
-
+<div class="card collapsible-card collapsed" id="icOtherDeptCard" style="margin-bottom:28px;border:2px solid #0e7490;display:none;">
+    <div class="card-header" style="background:#ecfeff;color:#0e7490;">
+        <span>🏢</span> Infrastructure Work in Other Departments
+        <span id="icOtherCount" style="margin-left:auto;background:#0e7490;color:white;padding:3px 12px;border-radius:20px;font-size:.8rem;font-weight:700;">0</span>
+        <span class="collapse-caret">▼</span>
+    </div>
+    <div class="card-body">
+        <p style="font-size:.88rem;color:#0e7490;margin-bottom:14px;">Everything done by Infrastructure technicians in departments other than Infrastructure: PMs, curative jobs and tasks.</p>
+        <div class="dash-toolbar">
+            <label for="icOtherDept">🏢 Department:</label>
+            <select id="icOtherDept"><option value="all">All other departments</option></select>
+            <label for="icOtherTech">👨‍🔧 Technician:</label>
+            <select id="icOtherTech"><option value="all">All Infrastructure technicians</option></select>
+            <label for="icOtherFrom">From</label><input type="date" id="icOtherFrom">
+            <label for="icOtherTo">To</label><input type="date" id="icOtherTo">
+            <button class="btn-secondary" id="icOtherRefresh" style="padding:8px 18px;font-size:.85rem;">🔄 Refresh</button>
+            <button class="btn-pdf" id="icOtherPdf" style="padding:8px 18px;font-size:.85rem;margin-left:auto;">📄 Download PDF</button>
+        </div>
+        <div class="kpi-strip" id="icOtherKpi"></div>
+        <div id="icOtherSummary"></div>
+        <div id="icOtherList"></div>
+    </div>
+</div>
                 <div class="action-buttons" style="margin-bottom:20px;">
                 <button class="btn-pdf-all" id="inchargeDownloadAllBtn"><span>📚</span> Download All My Department
                     PMs</button>
@@ -6753,11 +6777,16 @@ body[class*="theme-"] .notif-bell:hover{ border-color:var(--t2); background:var(
                 style="background:#f9fcff;border-radius:14px;padding:14px 16px;margin-bottom:14px;border:1px solid #e2eaf1;">
             </div>
             <div class="field-group">
-                <label for="delegateTaskTo">Assign to technician *</label>
+                <label for="delegateTaskTo">👑 Team leader (main responsible) *</label>
                 <select id="delegateTaskTo">
                     <option value="">— Choose technician —</option>
                 </select>
                 <div class="avail-hint" id="delegateAvailabilityHint"></div>
+            </div>
+            <div class="field-group" id="delegateTeamWrap">
+                <label>👥 Other team members (optional)</label>
+                <div id="delegateTeamList" style="max-height:150px;overflow-y:auto;border:1.5px solid #cfdfeb;border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;"></div>
+                <div style="font-size:.78rem;color:#5b7b96;margin-top:4px;">💡 Tick the technicians who will work with the leader. The task appears in every member's list and report.</div>
             </div>
             <div class="field-group">
                 <label for="delegateTaskNote">Note to technician (optional)</label>
@@ -7280,6 +7309,35 @@ body[class*="theme-"] .notif-bell:hover{ border-color:var(--t2); background:var(
                 <button class="btn-cancel" id="escalateCurativeCancel">Cancel</button>
                 <button class="btn-go" id="escalateCurativeSaveBtn" style="background:#b33a3a;">⚠️ Escalate to
                     Manager</button>
+            </div>
+        </div>
+    </div>
+        <!-- ============ ESCALATE TASK MODAL ============ -->
+    <div class="modal-overlay" id="escalateTaskModal">
+        <div class="modal-box" style="max-width:560px;border:2px solid #b33a3a;">
+            <h2 style="color:#b33a3a;">⚠️ Escalate Task</h2>
+            <p id="escalateTaskSubtitle">Send this task up so it can be reassigned.</p>
+            <div id="escalateTaskDetails"
+                style="background:#fff5f5;border-radius:14px;padding:14px 16px;margin-bottom:14px;border:1px solid #f0b8b8;">
+            </div>
+            <div class="field-group">
+                <label for="escalateTaskReason">Why can't you handle this task? *</label>
+                <textarea id="escalateTaskReason" class="remark-input" rows="4"
+                    placeholder="e.g. I'm not trained for this work / I'm off-site / special tools required"></textarea>
+            </div>
+            <div class="field-group">
+                <label for="escalateTaskSuggestTo">Suggest a technician (optional)</label>
+                <select id="escalateTaskSuggestTo">
+                    <option value="">— No suggestion —</option>
+                </select>
+                <div style="font-size:.78rem;color:#5b7b96;margin-top:4px;">
+                    💡 The person who receives the escalation will see your suggestion.
+                </div>
+            </div>
+            <div id="escalateTaskError" style="color:#b33a3a;font-size:.85rem;min-height:18px;"></div>
+            <div class="modal-actions">
+                <button class="btn-cancel" id="escalateTaskCancel">Cancel</button>
+                <button class="btn-go" id="escalateTaskSaveBtn" style="background:#b33a3a;">⚠️ Escalate</button>
             </div>
         </div>
     </div>
@@ -9806,13 +9864,13 @@ bioSections: Array.isArray(data.bioSections) ? data.bioSections : [],
 const CACHE_TTL = 15 * 60 * 1000; // 15 minutes
 const CACHE_PREFIX = 'chub_fb_cache_';
 
-function getCached(key) {
+function getCached(key, maxAge) {
     try {
         const raw = localStorage.getItem(CACHE_PREFIX + key);
         if (!raw) return null;
         const c = JSON.parse(raw);
         // Check if cache is still valid (less than 5 mins old)
-        if (c.data && c.timestamp && (Date.now() - c.timestamp < CACHE_TTL)) {
+        if (c.data && c.timestamp && (Date.now() - c.timestamp < (maxAge || CACHE_TTL))) {
             return c.data;
         }
         // If expired, clean it up
@@ -12423,6 +12481,8 @@ const icTaskCard = document.getElementById('icMyTasksCard');
                     if (teamCard) teamCard.style.display = isInfraIC ? 'block' : 'none';
                     const globalCard = document.getElementById('icGlobalAnalysisCard');
                     if (globalCard) globalCard.style.display = isInfraIC ? 'block' : 'none';
+                    const otherCard = document.getElementById('icOtherDeptCard');
+if (otherCard) otherCard.style.display = isInfraIC ? 'block' : 'none';
 
                     refreshPendingApprovals();
                     loadDepartmentInventory();
@@ -15477,7 +15537,7 @@ if (n.type === 'pm_submitted') {
                ============================================================ */
            async function fetchCurativeRequests(opts) {
     opts = opts || {};
-    const cached = getCached('curative');
+    const cached = getCached('curative', 15000);
     if (cached && !opts.forceRefresh) {
         let out = cached;
         if (opts.dept && opts.dept !== 'all') out = out.filter(c => normalizeText(c.dept) === normalizeText(opts.dept));
@@ -15614,6 +15674,28 @@ async function findInfrastructureTechnicians() {
             normalizeText(d) === normalizeText(INFRA_DEPT_NAME)
         );
     });
+}
+/* ===== ESCALATION HISTORY HELPERS ===== */
+function escalatedByMe_(item, me) {
+    const n = normalizeText(me || currentLoggedInName);
+    if (normalizeText(item.escalatedBy) === n) return true;
+    return normalizeTimeline_(item.escalationHistory || item.history)
+        .some(e => e.action === 'escalated' && normalizeText(e.by) === n);
+}
+function involvedInCur_(c, me) {
+    const n = normalizeText(me);
+    if ([c.reportedBy, c.assignedTo, c.escalatedBy, c.previousAssignee, c.reassignedBy, c.verifiedBy]
+        .some(x => normalizeText(x) === n)) return true;
+    return normalizeTimeline_(c.escalationHistory)
+        .some(e => [e.by, e.to, e.from].some(x => normalizeText(x) === n));
+}
+function refreshLiveJobViews_() {
+    try {
+        if (currentRole === 'technician') { refreshTechnicianCurative(); refreshMyTasksForRole('technician'); }
+        if (currentRole === 'incharge' || currentRole === 'head_biomedical') { refreshInchargeCurative(); refreshMyTasksForRole('incharge'); }
+        if (currentRole === 'infra_manager' || currentRole === 'supervisor' || currentRole === 'head_biomedical') { refreshEscalatedCurative(); refreshSupervisorCurative(); }
+        if (currentRole === 'infra_manager') refreshInfraManagerTasks();
+    } catch (e) { }
 }
             function renderCurativeCard(c, opts) {
                 opts = opts || {};
@@ -16583,6 +16665,7 @@ return true;
                         normalizeText(c.dept) === normalizeText(dept) ||
                         normalizeText(c.reportedBy) === normalizeText(currentLoggedInName) ||
                         normalizeText(c.assignedTo) === normalizeText(currentLoggedInName) ||
+                        involvedInCur_(c, currentLoggedInName) ||
                         // 🔥 FALLBACK: Guarantee the In-Charge sees ANY Level-1 escalation in their department
                         (c.escalated === true && c.escalationLevel === 1 && !c.escalationResolved && userInDept_(c.escalatedBy, myWorkDept_()))
                     );
@@ -16613,7 +16696,7 @@ return true;
                     try { myDepts = JSON.parse(sessionStorage.getItem('tech_depts_' + me) || '[]'); } catch (e) { }
                     const mine = all.filter(c => {
                         if (normalizeText(c.assignedTo) === normalizeText(me)) return true;
-                        if (normalizeText(c.escalatedBy) === normalizeText(me)) return true;
+                        if (involvedInCur_(c, me)) return true;
                         if (!c.assignedTo && !c.escalated && myDepts.length > 0) {
                             return myDepts.some(d => normalizeText(d) === normalizeText(c.dept));
                         }
@@ -16621,9 +16704,9 @@ return true;
                     });
                               card.style.display = 'block';
             let f = mine;
-            if (TECH_CURATIVE_FILTER === 'open') f = mine.filter(c => (c.status === 'pending' || c.status === 'in_progress' || c.status === 'paused') && !c.escalated);
+            if (TECH_CURATIVE_FILTER === 'open') f = mine.filter(c => (c.status === 'pending' || c.status === 'in_progress' || c.status === 'paused') && !c.escalated && (!c.assignedTo || normalizeText(c.assignedTo) === normalizeText(me)));
             else if (TECH_CURATIVE_FILTER === 'paused') f = mine.filter(c => c.status === 'paused');
-            else if (TECH_CURATIVE_FILTER === 'escalated') f = mine.filter(c => c.escalated && !c.escalationResolved);
+            else if (TECH_CURATIVE_FILTER === 'escalated') f = mine.filter(c => escalatedByMe_(c, me) || (c.escalated && !c.escalationResolved));
             else if (TECH_CURATIVE_FILTER === 'completed') f = mine.filter(c => c.status === 'completed');
             else if (TECH_CURATIVE_FILTER === 'verified') f = mine.filter(c => c.status === 'verified');
             else if (TECH_CURATIVE_FILTER === 'rejected') f = mine.filter(c => c.status === 'rejected');
@@ -20950,7 +21033,7 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
 
             async function fetchAllTasks(opts) {
                 opts = opts || {};
-                const cached = getCached('tasks');
+                const cached = getCached('tasks', 15000);
                 if (cached && !opts.forceRefresh) {
                     // Apply filters client-side on cached data
                     let out = cached;
@@ -21006,7 +21089,9 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
                             escalatedBy: d.escalatedBy || '',
                             escalatedAt: taskTimeIso(d.escalatedAt),
                             escalationReason: d.escalationReason || '',
-                            history: Array.isArray(d.history) ? d.history : []
+                            history: Array.isArray(d.history) ? d.history : [],
+                            teamLeader: d.teamLeader || '',
+                            teamMembers: Array.isArray(d.teamMembers) ? d.teamMembers : []
                         };
                         if (opts.dept && opts.dept !== 'all' && normalizeText(t.dept) !== normalizeText(opts.dept)) return;
                         if (opts.status && opts.status !== 'all' && t.status !== opts.status) return;
@@ -21103,10 +21188,13 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
                     && (t.status === 'pending' || t.status === 'in_progress')
                     && normalizeText(t.assignedTo) === normalizeText(currentLoggedInName)
                     && t.targetRole !== 'technician';
+                const _isIcRole = (currentRole === 'incharge' || currentRole === 'head_biomedical' || currentRole === 'supervisor');
+                const _isDeptMgr = currentLoggedInName === INFRA_MANAGER_NAME || currentLoggedInName === BIOMEDICAL_MANAGER_NAME;
                 const canEscalate = opts.canEscalate
-                    && (t.status === 'pending' || t.status === 'in_progress')
+                    && (t.status === 'pending' || t.status === 'in_progress' || t.status === 'paused')
                     && normalizeText(t.assignedTo) === normalizeText(currentLoggedInName)
-                    && !t.escalated;
+                    && !_isDeptMgr
+                    && (_isIcRole || !t.escalated);
                 const isEscalated = t.escalated === true;
                 const canReassign = opts.canReassign && (t.escalated === true || !t.assignedTo) && t.status !== 'verified';
                 const targetBadge = t.targetRole === 'incharge'
@@ -21140,6 +21228,7 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
             ${t.plannedDate ? `<div class="tc-meta">🗓️ <strong>Planned:</strong> ${formatDateOnly(t.plannedDate)}${t.duration && t.duration !== 'same-day' ? ' · ' + escapeHtml(t.duration) : ''}${t.availabilityOverride ? ' · <span style="color:#b33a3a;font-weight:700;">⚠️ Assigned despite unavailability</span>' : ''}</div>` : ''}
             ${t.originalAssignee && normalizeText(t.originalAssignee) !== normalizeText(t.assignedTo)
                         ? `<div class="tc-meta" style="color:#1b6b3f;">🔁 Delegated from <strong>${escapeHtml(t.originalAssignee)}</strong> by ${escapeHtml(t.delegatedBy || '—')}</div>` : ''}
+            ${(t.teamMembers && t.teamMembers.length > 1) ? `<div class="tc-meta" style="color:#0b3d91;">👥 <strong>Team:</strong> ${t.teamMembers.map(n => (normalizeText(n) === normalizeText(t.teamLeader) ? '👑 ' : '') + escapeHtml(n)).join(', ')}</div>` : ''}
             ${isEscalated ? `<div class="tc-desc" style="border-left-color:#b33a3a;background:#fff5f5;">
                 <strong>⚠️ Escalated by ${escapeHtml(t.escalatedBy || '—')}</strong> — ${escapeHtml(t.escalationReason || '(no reason)')}
             </div>` : ''}
@@ -21212,42 +21301,12 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
                     const t = list.find(x => x._docId === b.getAttribute('data-task-delegate'));
                     if (t) openDelegateTaskModal(t);
                 }));
-                container.querySelectorAll('[data-task-escalate]').forEach(b => b.addEventListener('click', async e => {
+                                container.querySelectorAll('[data-task-escalate]').forEach(b => b.addEventListener('click', e => {
                     e.stopPropagation();
                     const t = list.find(x => x._docId === b.getAttribute('data-task-escalate'));
-                    if (!t) return;
-                    const reason = prompt('Why are you escalating this task?');
-                    if (!reason) return;
-
-                    // 🔥 ROUTING FIX: Find the Infrastructure In-Charge to send the escalation to
-                    const users = await loadUsersFromFirestore();
-                    let targetIncharge = t.assignedBy; // Fallback
-                    const infraIC = Object.keys(users).find(n => {
-                        const u = users[n];
-                        if (!userRecHasPermission(u, 'incharge')) return false;
-                        const ds = Array.isArray(u.depts) && u.depts.length ? u.depts : (u.dept ? [u.dept] : []);
-                        return ds.some(d => normalizeText(d) === normalizeText(INFRA_DEPT_NAME));
-                    });
-                    if (infraIC) targetIncharge = infraIC;
-
-                    await updateTaskDoc(t._docId, {
-                        escalated: true,
-                        escalatedBy: currentLoggedInName,
-                        escalatedAt: 'NOW',
-                        escalationReason: reason,
-                        status: 'pending',
-                        assignedTo: targetIncharge // Assign to the In-Charge so it appears in their queue
-                    });
-                    await updateTaskDoc(t._docId, { history: pushHist_(await freshTaskHist_(t._docId), { action: 'escalated', reason: reason }) });
-                    
-                    if (targetIncharge) {
-                        await createTaskNotification(targetIncharge, 'task_escalated',
-                            '⚠️ Task escalated — ' + t.title,
-                            `${currentLoggedInName}: ${reason}`, t);
-                    }
-                    showStatus('⚠️ Task escalated.', true);
-                    refreshAllTaskViews();
+                    if (t) openEscalateTaskModal(t);
                 }));
+                
             }
 
             function computeTaskStats(list) {
@@ -21584,6 +21643,12 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
                     await createTaskNotification(t.assignedTo, approve ? 'task_verified' : 'task_rejected',
                         (approve ? '🎉 Task verified — ' : '↩️ Task rejected — ') + t.title,
                         (approve ? 'Verified' : 'Rejected') + ' by ' + currentLoggedInName + '. ' + (comment || ''), t);
+                    for (const m of (t.teamMembers || [])) {
+                        if (normalizeText(m) === normalizeText(t.assignedTo)) continue;
+                        await createTaskNotification(m, approve ? 'task_verified' : 'task_rejected',
+                            (approve ? '🎉 Team task verified — ' : '↩️ Team task rejected — ') + t.title,
+                            (approve ? 'Verified' : 'Rejected') + ' by ' + currentLoggedInName + '. ' + (comment || ''), t);
+                    }
                     showStatus(approve ? '✅ Verified.' : '❌ Rejected.', approve);
                     modal.classList.remove('show');
                     refreshAllTaskViews();
@@ -21611,20 +21676,34 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
                 sel.innerHTML = '<option value="">— Choose technician —</option>';
                 try {
                     const users = await loadUsersFromFirestore();
+                    // Infrastructure staff only see Infrastructure technicians (Biomedical staff only Biomedical)
+                    const _scope = isBiomedicalUser() ? BIOMEDICAL_DEPT_NAME : (isInfrastructureUser() ? INFRA_DEPT_NAME : '');
                     const techSet = new Set();
                     Object.keys(users).forEach(n => {
                         const u = users[n];
-                        if (u.role === 'technician' || (u.permissions && u.permissions.technician)) {
-                            techSet.add(n.trim());
+                        if (!(u.role === 'technician' || (u.permissions && u.permissions.technician))) return;
+                        if (_scope) {
+                            const ds = Array.isArray(u.depts) && u.depts.length ? u.depts : (u.dept ? [u.dept] : []);
+                            if (!ds.some(d => normalizeText(d) === normalizeText(_scope))) return;
                         }
+                        techSet.add(n.trim());
                     });
-                    Array.from(techSet).sort().forEach(n => {
+                    const _names = Array.from(techSet).sort();
+                    _names.forEach(n => {
                         const o = document.createElement('option');
                         o.value = n; o.textContent = n;
                         sel.appendChild(o);
                     });
+                    document.getElementById('delegateTeamList').innerHTML = _names.length
+                        ? _names.map(n => `<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.9rem;"><input type="checkbox" class="dlg-team-cb" value="${escapeHtml(n)}" style="width:17px;height:17px;"> ${escapeHtml(n)}</label>`).join('')
+                        : '<em style="color:#9cb9d0;">No technicians found.</em>';
                 } catch (e) { }
 
+                const _lastEsc = normalizeTimeline_(t.history).filter(e => e.action === 'escalated').pop();
+                if (_lastEsc && _lastEsc.suggestedTo) {
+                    const _opt = Array.from(sel.options).find(o => normalizeText(o.value) === normalizeText(_lastEsc.suggestedTo));
+                    if (_opt) { _opt.textContent = _opt.textContent + '  ⭐ (suggested)'; sel.value = _opt.value; }
+                }
                 const targetDate = t.plannedDate || toIsoDate_(new Date());
                 const hint = document.getElementById('delegateAvailabilityHint');
                 const updateAvail = async () => {
@@ -21635,7 +21714,12 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
                     if (!av.available) { hint.innerHTML = offDutyHintHtml_(av, tech, sel); return; }
                     hint.innerHTML = renderAvailabilityBadge(av);
                 };
-                sel.onchange = updateAvail;
+                const syncTeam = () => document.querySelectorAll('#delegateTeamList .dlg-team-cb').forEach(cb => {
+                    const same = cb.value === sel.value;
+                    if (same) cb.checked = false;
+                    cb.disabled = same;
+                });
+                sel.onchange = () => { updateAvail(); syncTeam(); };
                 markAvailabilityInSelect_(sel, targetDate);
                 hint.innerHTML = '<span style="color:#5b7b96;font-size:.78rem;">📅 Checking availability for ' + formatDateOnly(targetDate) + '</span>';
 
@@ -21644,25 +21728,28 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
                 modal.classList.add('show');
             }
 
-            async function saveTaskDelegation() {
+                        async function saveTaskDelegation() {
                 const modal = document.getElementById('delegateTaskModal');
                 const t = modal._task;
                 if (!t) return;
-                const newTech = document.getElementById('delegateTaskTo').value || '';
+                const leader = document.getElementById('delegateTaskTo').value || '';
                 const note = (document.getElementById('delegateTaskNote').value || '').trim();
                 const errEl = document.getElementById('delegateTaskError');
-                if (!newTech) { errEl.textContent = '⚠️ Pick a technician.'; return; }
+                errEl.textContent = '';
+                if (!leader) { errEl.textContent = '⚠️ Pick a technician (team leader).'; return; }
+
+                const others = Array.from(document.querySelectorAll('#delegateTeamList .dlg-team-cb:checked'))
+                    .map(c => c.value).filter(n => normalizeText(n) !== normalizeText(leader));
+                const team = [leader, ...others];
+                const isTeam = team.length > 1;
 
                 const targetDate = modal._targetDate || t.plannedDate || toIsoDate_(new Date());
-                const av = await getAvailabilityFor(newTech, targetDate);
-                if (!av.available) {
-                    const proceed = confirm(
-                        '⚠️ ' + newTech + ' is NOT available on ' + formatDateOnly(targetDate) + '.\n\n' +
-                        'Reason: ' + av.reason + '\n\n' +
-                        'Delegate anyway?'
-                    );
-                    if (!proceed) return;
+                const off = [];
+                for (const n of team) {
+                    const av = await getAvailabilityFor(n, targetDate);
+                    if (!av.available) off.push('• ' + n + ' — ' + av.reason);
                 }
+                if (off.length && !confirm('⚠️ Not available on ' + formatDateOnly(targetDate) + ':\n\n' + off.join('\n') + '\n\nDelegate anyway?')) return;
 
                 const btn = document.getElementById('delegateTaskSaveBtn');
                 const orig = btn.innerHTML;
@@ -21674,35 +21761,46 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
                         action: 'delegated',
                         from: t.assignedTo || t.escalatedBy || '',
                         by: currentLoggedInName,
-                        to: newTech,
-                        note: note,
+                        to: leader,
+                        note: isTeam
+                            ? 'Team: ' + team.join(', ') + ' (leader: ' + leader + ')' + (note ? ' | ' + note : '')
+                            : note,
                         at: new Date().toISOString()
                     });
                     const ok = await updateTaskDoc(t._docId, {
-                        assignedTo: newTech,
+                        assignedTo: leader,
                         targetRole: 'technician',
                         originalAssignee: t.originalAssignee || t.assignedTo || t.escalatedBy || currentLoggedInName,
                         delegatedBy: currentLoggedInName,
                         escalated: false,
                         delegatedAt: 'NOW',
-                        status: 'pending',        // ← NEW: reset status so new tech must start fresh
-                        notes: '',                // ← NEW: clear old tech's notes
-                        startedAt: '',            // ← NEW
-                        completedAt: '',          // ← NEW
-                        feedback: '',             // ← NEW
-                        feedbackQuality: '',      // ← NEW
+                        status: 'pending',
+                        notes: '',
+                        startedAt: '',
+                        completedAt: '',
+                        feedback: '',
+                        feedbackQuality: '',
+                        teamLeader: isTeam ? leader : '',
+                        teamMembers: isTeam ? team : [],
                         history: history
                     });
                     if (!ok) throw new Error('Update failed');
-                    await createTaskNotification(newTech, 'task_delegated',
-                        '🔁 Task delegated to you — ' + t.title,
-                        `${currentLoggedInName} delegated "${t.title}" to you.${note ? ' Note: ' + note : ''}`, t);
-                    if (t.assignedBy && normalizeText(t.assignedBy) !== normalizeText(newTech)) {
+
+                    await createTaskNotification(leader, 'task_delegated',
+                        '🔁 Task delegated to you' + (isTeam ? ' (TEAM LEADER)' : '') + ' — ' + t.title,
+                        `${currentLoggedInName} delegated "${t.title}" to you.` +
+                        (isTeam ? ' Team: ' + team.join(', ') + '.' : '') + (note ? ' Note: ' + note : ''), t);
+                    for (const m of others) {
+                        await createTaskNotification(m, 'task_delegated',
+                            '👥 You are in a team — ' + t.title,
+                            `${currentLoggedInName} added you to the team for "${t.title}". Leader: ${leader}.` + (note ? ' Note: ' + note : ''), t);
+                    }
+                    if (t.assignedBy && normalizeText(t.assignedBy) !== normalizeText(leader)) {
                         await createTaskNotification(t.assignedBy, 'task_delegated_info',
                             'ℹ️ Delegated — ' + t.title,
-                            `${currentLoggedInName} delegated to ${newTech}.`, t);
+                            `${currentLoggedInName} delegated to ${isTeam ? 'team ' + team.join(', ') : leader}.`, t);
                     }
-                    showStatus('🔁 Delegated to ' + newTech + '.', true);
+                    showStatus('🔁 Delegated to ' + (isTeam ? 'team (leader ' + leader + ')' : leader) + '.', true);
                     modal.classList.remove('show');
                     refreshAllTaskViews();
                 } catch (e) {
@@ -21711,7 +21809,133 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
                 btn.disabled = false;
                 btn.innerHTML = orig;
             }
+            /* ============================================================
+               ESCALATE TASK (same flow as curative escalation)
+               Technician  -> In-Charge of the technician's department
+               In-Charge   -> Department manager
+               ============================================================ */
+            async function openEscalateTaskModal(t) {
+                if (!t) return;
+                const modal = document.getElementById('escalateTaskModal');
+                const isIC = (currentRole === 'incharge' || currentRole === 'head_biomedical' || currentRole === 'supervisor');
+                document.getElementById('escalateTaskSubtitle').textContent = isIC
+                    ? 'Escalating "' + t.title + '" to the Manager for reassignment.'
+                    : 'Escalating "' + t.title + '" to the In-Charge for delegation.';
+                document.getElementById('escalateTaskDetails').innerHTML = `
+        <div class="info-row"><span class="k">Task</span><span class="v">${escapeHtml(t.title || '—')}</span></div>
+        <div class="info-row"><span class="k">Location</span><span class="v">${escapeHtml(t.location || '—')}</span></div>
+        <div class="info-row"><span class="k">Priority</span><span class="v">${escapeHtml((t.priority || 'medium').toUpperCase())}</span></div>
+        <div style="margin-top:8px;padding:8px 12px;background:white;border-radius:8px;border-left:4px solid #b33a3a;">
+            <strong>Description:</strong> ${escapeHtml(t.description || '—')}
+        </div>`;
+                document.getElementById('escalateTaskReason').value = '';
+                document.getElementById('escalateTaskError').textContent = '';
+                const sel = document.getElementById('escalateTaskSuggestTo');
+                sel.innerHTML = '<option value="">— No suggestion —</option>';
+                try {
+                    const eligible = await getEligibleTechniciansForUser(true); // same department only
+                    if (!eligible.length) {
+                        const o = document.createElement('option');
+                        o.value = ''; o.disabled = true;
+                        o.textContent = '— No other technicians in your department —';
+                        sel.appendChild(o);
+                    } else {
+                        eligible.forEach(n => {
+                            const o = document.createElement('option');
+                            o.value = n; o.textContent = n;
+                            sel.appendChild(o);
+                        });
+                    }
+                } catch (e) { }
+                modal._task = t;
+                modal.classList.add('show');
+            }
 
+            async function submitTaskEscalation() {
+                const modal = document.getElementById('escalateTaskModal');
+                const t = modal._task;
+                if (!t) return;
+                const errEl = document.getElementById('escalateTaskError');
+                errEl.textContent = '';
+                const reason = (document.getElementById('escalateTaskReason').value || '').trim();
+                const suggestedTo = (document.getElementById('escalateTaskSuggestTo').value || '').trim();
+                if (!reason) { errEl.textContent = '⚠️ Please give a reason for the escalation.'; return; }
+
+                const btn = document.getElementById('escalateTaskSaveBtn');
+                const orig = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '⏳ Sending…';
+                try {
+                    const users = await loadUsersFromFirestore();
+                    LIVE_USERS = users;
+                    const isIC = (currentRole === 'incharge' || currentRole === 'head_biomedical' || currentRole === 'supervisor');
+                    const workDept = myWorkDept_();
+
+                    let notifyUsers;
+                    if (isIC) {
+                        notifyUsers = [deptManagerName_(workDept)];
+                    } else {
+                        const ics = await findDeptIncharges_(workDept, currentLoggedInName);
+                        notifyUsers = ics.length ? ics : [deptManagerName_(workDept)];
+                    }
+                    notifyUsers = notifyUsers.filter(n => users[n]);
+                    if (!notifyUsers.length) {
+                        throw new Error('No In-Charge / Manager found for the ' + workDept + ' department. Contact the System Manager.');
+                    }
+                    const targetUser = notifyUsers[0];
+
+                    const history = (await freshTaskHist_(t._docId)).slice();
+                    history.push({
+                        at: new Date().toISOString(),
+                        by: currentLoggedInName,
+                        action: 'escalated',
+                        to: targetUser,
+                        reason: reason,
+                        suggestedTo: suggestedTo || ''
+                    });
+
+                    const ok = await updateTaskDoc(t._docId, {
+                        status: 'pending',
+                        assignedTo: targetUser,
+                        targetRole: 'incharge',      // so the receiver can delegate it to a technician
+                        teamLeader: '', teamMembers: [],
+                        startedAt: '',
+                        pauseReason: '',
+                        escalated: true,
+                        escalatedBy: currentLoggedInName,
+                        escalatedAt: 'NOW',
+                        escalationReason: reason,
+                        history: history
+                    });
+                    if (!ok) throw new Error('Could not update the task.');
+
+                    for (const r of notifyUsers) {
+                        await createTaskNotification(r, 'task_escalated',
+                            '⚠️ Task escalated — ' + t.title,
+                            `${currentLoggedInName} escalated "${t.title}". Reason: ${reason}` +
+                            (suggestedTo ? ` (suggests ${suggestedTo})` : ''), t);
+                    }
+                    if (t.assignedBy
+                        && !notifyUsers.some(n => normalizeText(n) === normalizeText(t.assignedBy))
+                        && normalizeText(t.assignedBy) !== normalizeText(currentLoggedInName)) {
+                        await createTaskNotification(t.assignedBy, 'task_escalated',
+                            '⚠️ Task escalated — ' + t.title,
+                            `${currentLoggedInName} escalated the task to ${targetUser}.`, t);
+                    }
+
+                    showStatus('⚠️ Escalated to ' + targetUser + (isIC ? ' (Manager).' : ' (In-Charge).'), true);
+                    modal.classList.remove('show');
+                    refreshAllTaskViews();
+                    await renderNotificationBell();
+                } catch (e) {
+                    errEl.textContent = '⚠️ ' + (e.message || 'Failed.');
+                }
+                btn.disabled = false;
+                btn.innerHTML = orig;
+            }
+            document.getElementById('escalateTaskCancel')?.addEventListener('click',
+                () => document.getElementById('escalateTaskModal').classList.remove('show'));
+            document.getElementById('escalateTaskSaveBtn')?.addEventListener('click', submitTaskEscalation);
             async function refreshInfraManagerTasks() {
                 const wrap = document.getElementById('infraTaskList');
                 const stats = document.getElementById('infraTaskStats');
@@ -21745,7 +21969,7 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
                     // 🏗️ INFRA MANAGER: can only VERIFY (approve / reject) completed work
                     const _imOpts = {
                         canVerify: true,
-                        canReassign: false,
+                        canReassign: true,
                         canStart: false,
                         canComplete: false,
                         canDelegate: false,
@@ -21778,7 +22002,10 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
         const ownsNow = normalizeText(t.assignedTo) === normalizeText(currentLoggedInName);
         const ownsDelegated = (role === 'incharge' || role === 'supervisor')
             && normalizeText(t.delegatedBy) === normalizeText(currentLoggedInName);
-        if (!ownsNow && !ownsDelegated) return false;
+        const escByMe = escalatedByMe_(t, currentLoggedInName);
+const isMember = (t.teamMembers || []).some(n => normalizeText(n) === normalizeText(currentLoggedInName));
+if (!ownsNow && !ownsDelegated && !escByMe && !isMember) return false;
+if (escByMe || isMember) return true;
         if (!myDepts.length) return true;
         if (t.dept && !myDepts.some(d => normalizeText(d) === normalizeText(t.dept))) return false;
         return true;
@@ -21789,7 +22016,9 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
                         : role === 'supervisor' ? SUP_TASK_FILTER : IC_TASK_FILTER;
 
                     let f = mine;
-                    if (filter === 'open') f = mine.filter(t => t.status === 'pending' || t.status === 'in_progress' || t.status === 'paused');
+                    const _me = normalizeText(currentLoggedInName);
+if (filter === 'open') f = mine.filter(t => (t.status === 'pending' || t.status === 'in_progress' || t.status === 'paused') && !(escalatedByMe_(t, currentLoggedInName) && normalizeText(t.assignedTo) !== _me));
+else if (filter === 'escalated') f = mine.filter(t => escalatedByMe_(t, currentLoggedInName) || t.escalated === true);
                     else if (filter === 'paused') f = mine.filter(t => t.status === 'paused');
                     else if (filter === 'completed') f = mine.filter(t => t.status === 'completed');
                     else if (filter === 'verified') f = mine.filter(t => t.status === 'verified');
@@ -21836,6 +22065,15 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
             /* ============================================================
    📄 TASKS REPORT PDF  (all participating users)
    ============================================================ */
+   function taskHasMember_(t, name) {
+    const n = normalizeText(name);
+    return normalizeText(t.assignedTo) === n || (t.teamMembers || []).some(x => normalizeText(x) === n);
+}
+function taskCrewText_(t) {
+    if (t.teamMembers && t.teamMembers.length > 1)
+        return t.teamMembers.map(n => normalizeText(n) === normalizeText(t.teamLeader) ? n + ' (leader)' : n).join(', ');
+    return t.assignedTo || '-';
+}
 function taskVerifierOf_(t) {
     const h = normalizeTimeline_(t.history).filter(e => e.action === 'verified' || e.action === 'rejected');
     return h.length ? h[h.length - 1].by : '';
@@ -21853,6 +22091,7 @@ function taskParticipants_(t) {
     add(t.assignedTo, 'Current assignee');
     add(t.delegatedBy, 'Delegator');
     add(t.escalatedBy, 'Escalated');
+    (t.teamMembers || []).forEach(n => add(n, normalizeText(n) === normalizeText(t.teamLeader) ? 'Team leader' : 'Team member'));
     normalizeTimeline_(t.history).forEach(e => {
         if (e.action === 'verified' || e.action === 'rejected') add(e.by, 'Verifier');
         else if (e.action === 'delegated') { add(e.by, 'Delegator'); add(e.to, 'Delegate'); }
@@ -21873,6 +22112,7 @@ function taskUserStats_(tasks) {
         const hist = normalizeTimeline_(t.history);
         if (!hist.some(e => e.action === 'created')) { const s = g(t.assignedBy); if (s) s.created++; }
         const r = g(t.assignedTo); if (r) r.received++;
+        (t.teamMembers || []).forEach(n => { if (normalizeText(n) !== normalizeText(t.assignedTo)) { const mm = g(n); if (mm) mm.received++; } });
         hist.forEach(e => {
             const s = g(e.by); if (!s) return;
             if (s[e.action] !== undefined && e.action !== 'received') s[e.action]++;
@@ -21961,7 +22201,7 @@ async function generateTasksReportPDF(tasks, meta) {
         head: [['Task', 'Location', 'Priority', 'Created by', 'Assigned to', 'Planned', 'Status', 'Completed', 'Verified / rejected by']],
         body: tasks.map(t => [
             pdfSanitize(t.title), pdfSanitize(t.location || '-'), (t.priority || '').toUpperCase(),
-            pdfSanitize(t.assignedBy || '-'), pdfSanitize(t.assignedTo || '-'),
+            pdfSanitize(t.assignedBy || '-'), pdfSanitize(taskCrewText_(t)),
             formatDateOnly(t.plannedDate), pdfText(TASK_STATUS_LABELS[t.status] || t.status),
             t.completedAt ? formatDateOnly(t.completedAt) : '-', pdfSanitize(taskVerifierOf_(t) || '-')
         ]),
@@ -22044,7 +22284,7 @@ async function generateTaskJobCardPDF(t) {
             ['Priority', (t.priority || '').toUpperCase()],
             ['Location', pdfSanitize(t.location || '-')],
             ['Created by', pdfSanitize(t.assignedBy || '-')],
-            ['Assigned to', pdfSanitize(t.assignedTo || '-')],
+            ['Assigned to', pdfSanitize(taskCrewText_(t))],
             ['Planned date', formatDateOnly(t.plannedDate) + (t.duration && t.duration !== 'same-day' ? ' (' + t.duration + ')' : '')],
             ['Created at', formatDateOnly(t.createdAt)],
             ['Completed at', t.completedAt ? formatDateOnly(t.completedAt) : '-'],
@@ -22463,7 +22703,7 @@ function perfInRange(iso, range) {
 
 function perfComputeStats(tech, tasks, curatives, range) {
     const myTasks = tasks.filter(t =>
-        normalizeText(t.assignedTo) === normalizeText(tech) &&
+        taskHasMember_(t, tech) &&
         perfInRange(t.completedAt || t.verifiedAt || t.createdAt, range)
     );
     const myCur = curatives.filter(c =>
@@ -23011,13 +23251,16 @@ let monthCuratives = curatives.filter(c => isMatch(c.completedAt) || isMatch(c.v
                         }
                     });
                     monthTasks.forEach(t => {
-                        if (t.status === 'verified' && techActivities[t.assignedTo]) {
-                            techActivities[t.assignedTo].push({
+                        if (t.status !== 'verified') return;
+                        const crew = (t.teamMembers && t.teamMembers.length > 1) ? t.teamMembers : [t.assignedTo];
+                        crew.forEach(n => {
+                            if (!techActivities[n]) return;
+                            techActivities[n].push({
                                 date: t.completedAt,
-                                type: 'Task / Activity',
-                                details: `Completed: ${t.title} (${t.location || 'N/A'})`
+                                type: 'Task / Activity' + (crew.length > 1 ? (normalizeText(n) === normalizeText(t.teamLeader) ? ' (Team leader)' : ' (Team)') : ''),
+                                details: `Completed: ${t.title} (${t.location || 'N/A'})` + (crew.length > 1 ? ' | Team: ' + crew.join(', ') : '')
                             });
-                        }
+                        });
                     });
                     monthCuratives.forEach(c => {
                         if ((c.status === 'verified' || c.status === 'completed') && techActivities[c.assignedTo]) {
@@ -26223,7 +26466,12 @@ const curs = curAll.filter(c =>
         const P = n => { const k = String(n || '').trim(); if (!k) return null; return per[k] || (per[k] = { pm: 0, cur: 0, task: 0 }); };
         pms.forEach(r => { const p = P(r.technician); if (p) p.pm++; });
         curs.forEach(c => { if ((c.status === 'completed' || c.status === 'verified') && inR(c.completedAt)) { const p = P(c.assignedTo); if (p) p.cur++; } });
-        tasks.forEach(t => { if ((t.status === 'completed' || t.status === 'verified') && inR(t.completedAt)) { const p = P(t.assignedTo); if (p) p.task++; } });
+        tasks.forEach(t => {
+            if ((t.status === 'completed' || t.status === 'verified') && inR(t.completedAt)) {
+                const crew = (t.teamMembers && t.teamMembers.length > 1) ? t.teamMembers : [t.assignedTo];
+                crew.forEach(n => { const p = P(n); if (p) p.task++; });
+            }
+        });
 
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
@@ -26605,6 +26853,10 @@ function stopRealtimeNotifications() {
     // Only the notifications list needs updating.
     invalidateCache('notifications');
                         if (document.visibilityState === 'visible') playNotificationSound();
+if (newOnes.some(n => /^(curative|task)/.test(n.type || ''))) {
+    ['curative', 'tasks'].forEach(invalidateCache);
+    refreshLiveJobViews_();
+}
                         if ('Notification' in window && Notification.permission === 'granted') {
                             const latest = newOnes[0];
                             try {
@@ -27280,7 +27532,8 @@ document.getElementById('technicianSection')?.addEventListener('change', e => {
                 { group: 'Tracking & Analysis', items: [
                     ...(isInfrastructureUser() ? [
                         { view: 'ic-team-tracking', icon: '👨‍🔧', label: 'Team Tracker' },
-                        { view: 'ic-global-analysis', icon: '🌍', label: 'Global Analysis' }
+                        { view: 'ic-global-analysis', icon: '🌍', label: 'Global Analysis' },
+{ view: 'ic-other-dept', icon: '🏢', label: 'Work in Other Depts' }
                     ] : [])
                 ]},
                 { group: 'Equipment', items: [
@@ -27495,7 +27748,8 @@ document.getElementById('technicianSection')?.addEventListener('change', e => {
                 { view: 'ic-disposal',  selectors: ['#inchargeDisposalCard'] },
                 { view: 'ic-downloads', selectors: ['#inchargeDownloadAllBtn'] },
                 { view: 'ic-team-tracking', selectors: ['#icTeamTrackingCard'] },
-                { view: 'ic-global-analysis', selectors: ['#icGlobalAnalysisCard'] }
+                { view: 'ic-global-analysis', selectors: ['#icGlobalAnalysisCard'] },
+{ view: 'ic-other-dept', selectors: ['#icOtherDeptCard'] }
             ]);
 
             wrapGroup('assetsManagerSection', [
@@ -27642,6 +27896,7 @@ wrapStandalone('imihigoCard', 'tech-imihigo');
                 renderInchargePmStatus();
             }
             if (viewId === 'dc-schedules') renderDcSchedules();
+            if (viewId === 'ic-other-dept') renderIcOtherDept();
             if (viewId === 'ic-tasks') { refreshIcCreatedTasks(); refreshMyTasksForRole('incharge'); }
 if (viewId === 'req-main') renderRequests();
 if (viewId === 'req-store') renderStore();
@@ -29057,8 +29312,292 @@ async function imihigoPdf_(d) {
                 renderInchargePmStatus();
             }
         });
+              /* ============================================================
+   📥 BULK EQUIPMENT IMPORT (Excel / CSV)
+   ============================================================ */
+const BULK_HEAD = ['Tag','Equipment Name','Category','Type','Department','Location','Brand','Model','Serial Number','Working Status','Owner','Last PM Date','Next PM Date','UPS Phase'];
+const BULK_CATS = ['fridge','ac','electrical','biomedical','ups','laundry','compressor','vacuum','wastewater','generator','mortuary','incinerator','lightning','access_control','equipment'];
+const bulkHk_ = s => String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, '');
+const BULK_MAP = { tag:'tag', tagnumber:'tag', equipmentname:'name', equipname:'name', name:'name', category:'cat', equipmentcategory:'cat',
+    type:'type', equipmenttype:'type', department:'dept', dept:'dept', location:'loc', room:'loc', locationroom:'loc', brand:'brand', model:'model',
+    serialnumber:'serial', serial:'serial', sn:'serial', workingstatus:'ws', working:'ws', status:'ws', owner:'owner', ownertechnician:'owner',
+    technician:'owner', lastpmdate:'last', lastpm:'last', nextpmdate:'next', nextpm:'next', upsphase:'phase', phase:'phase', phasetype:'phase' };
+const BULK_CAT_SYN = { fridge:'fridge', freezer:'fridge', fridgefreezer:'fridge', refrigerator:'fridge', ac:'ac', airconditioner:'ac', aircon:'ac',
+    electrical:'electrical', biomedical:'biomedical', bmet:'biomedical', ups:'ups', laundry:'laundry', compressor:'compressor', aircompressor:'compressor',
+    vacuum:'vacuum', wastewater:'wastewater', generator:'generator', generators:'generator', mortuary:'mortuary', incinerator:'incinerator',
+    incinerators:'incinerator', lightning:'lightning', lightening:'lightning', accesscontrol:'access_control', access_control:'access_control',
+    other:'equipment', equipment:'equipment' };
 
+function bulkTemplate_() {
+    if (typeof XLSX === 'undefined') { alert('Excel library not loaded. Check the internet connection.'); return; }
+    const wb = XLSX.utils.book_new();
+    const ex = [
+        ['EXAMPLE-001','Vaccine Fridge 1','fridge','Vaccine Fridge','Pharmacy','Cold Chain','Haier','HTC-120','123456','Working','(technician name)','2026-07-10','',''],
+        ['EXAMPLE-002','UPS Server Room','ups','UPS','Infrastructure','Server Room','APC','SRT-10K','UPS-998','Working','(technician name)','','','three']
+    ];
+    const ws = XLSX.utils.aoa_to_sheet([BULK_HEAD].concat(ex));
+    ws['!cols'] = BULK_HEAD.map(h => ({ wch: Math.max(16, h.length + 4) }));
+    XLSX.utils.book_append_sheet(wb, ws, 'Equipment');
+    const info = [['Column','Required','Allowed values / format'],
+        ['Tag','No','Unique. Blank = auto-generated AUTO-XXXXXX'],['Equipment Name','YES','Free text'],
+        ['Category','YES',BULK_CATS.join(', ')],['Type','No','Blank = first type of the category'],
+        ['Department','YES','Exactly as listed in sheet "Lists"'],['Location','YES','Room / service'],
+        ['Brand / Model / Serial Number','No','Text'],['Working Status','No','Working | Not Working'],
+        ['Owner','YES','Exact registered technician name (sheet "Lists"). Biomedical => Biomedical technician'],
+        ['Last PM Date / Next PM Date','No','YYYY-MM-DD. Next PM is calculated if blank and Last PM given'],
+        ['UPS Phase','UPS only','single | three'],['Note','','Delete the EXAMPLE rows (rows with Tag starting EXAMPLE are skipped anyway)']];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(info), 'Instructions');
+    const depts = Object.keys(DEPARTMENTS), users = Object.keys(LIVE_USERS).sort();
+    const n = Math.max(BULK_CATS.length, depts.length, users.length);
+    const lists = [['Categories','Departments','Registered users']];
+    for (let i = 0; i < n; i++) lists.push([BULK_CATS[i] || '', depts[i] || '', users[i] || '']);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(lists), 'Lists');
+    XLSX.writeFile(wb, 'CHUB_Equipment_Import_Template.xlsx');
+}
+
+async function bulkImportEquipment_(file) {
+    if (typeof XLSX === 'undefined') { alert('Excel library not loaded.'); return; }
+    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+    const ws = wb.Sheets['Equipment'] || wb.Sheets[wb.SheetNames[0]];
+    const raw = XLSX.utils.sheet_to_json(ws, { defval: '', raw: true });
+    if (!raw.length) { showStatus('📭 The sheet is empty.', false); return; }
+
+    USERS_CACHE = null; LIVE_USERS = await loadUsersFromFirestore();
+    invalidateCache('equipment');
+    const existing = await fetchAllInventory();
+    const tags = new Set(existing.map(e => normalizeText(e.tag)));
+    const deptMap = {}; Object.keys(DEPARTMENTS).forEach(d => deptMap[normalizeText(d)] = d);
+    const userMap = {}; Object.keys(LIVE_USERS).forEach(u => userMap[normalizeText(u)] = u);
+    const t = v => (v == null ? '' : String(v)).trim();
+    const dtv = v => {
+        if (!v) return '';
+        if (v instanceof Date) { const d = new Date(v.getTime() + 12 * 3600000); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); }
+        const s = String(v).trim(), m = s.match(/^\d{4}-\d{2}-\d{2}/);
+        if (m) return m[0];
+        const p = new Date(s); return isNaN(p.getTime()) ? '' : toIsoDate_(p);
+    };
+    const good = [], errors = [], nowIso = new Date().toISOString();
+
+    raw.forEach((r0, i) => {
+        const r = {};
+        Object.keys(r0).forEach(k => { const c = BULK_MAP[bulkHk_(k)]; if (c) r[c] = r0[k]; });
+        if (!Object.values(r).some(v => t(v))) return;                       // empty row
+        if (/^EXAMPLE/i.test(t(r.tag))) return;                              // template examples
+        const line = i + 2, errs = [];
+        const name = t(r.name), loc = t(r.loc);
+        const dept = deptMap[normalizeText(t(r.dept))];
+        const cat = BULK_CAT_SYN[bulkHk_(t(r.cat))];
+        const owner = userMap[normalizeText(t(r.owner))];
+        if (!name) errs.push('Equipment Name missing');
+        if (!dept) errs.push('Department "' + t(r.dept) + '" not found');
+        if (!loc) errs.push('Location missing');
+        if (!cat) errs.push('Category "' + t(r.cat) + '" not valid');
+        if (!owner) errs.push('Owner "' + t(r.owner) + '" is not a registered user');
+        else if (cat === 'biomedical' && !isBioTech_(owner)) errs.push('Biomedical equipment needs a Biomedical technician as owner');
+        let tag = t(r.tag);
+        if (tag) { if (tags.has(normalizeText(tag))) errs.push('Tag "' + tag + '" already exists'); }
+        else tag = 'AUTO-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+        if (errs.length) { errors.push({ line, tag: t(r.tag), name, error: errs.join('; ') }); return; }
+        tags.add(normalizeText(tag));
+
+        const type = t(r.type) || (TYPES_BY_CATEGORY[cat] || [])[0] || name;
+        const last = dtv(r.last); let next = dtv(r.next);
+        if (!next && last) { const n = cat === 'ac' ? addMonths(last, AC_PM_INTERVAL_MONTHS) : getNextRefPmDate_(last, 45); if (n) next = toIsoDate_(n); }
+        good.push({
+            id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2)),
+            type: cat, equipType: type, equipName: name, tag, dept, loc,
+            brand: t(r.brand) || '(unspecified)', model: t(r.model), serial: t(r.serial) || 'N/A',
+            workingStatus: /not|^no$|broken|false|out/i.test(t(r.ws)) ? 'Not Working' : 'Working',
+            owner, lastPmDate: last || null, nextPmDate: next || null, photo: '',
+            phaseType: cat === 'ups' ? (/3|three/i.test(t(r.phase)) ? 'three' : 'single') : '',
+            status: 'active', createdAt: nowIso, updatedAt: nowIso
+        });
+    });
+
+    if (errors.length) {
+        const esc = v => '"' + String(v).replace(/"/g, '""') + '"';
+        const csv = ['Excel line,Tag,Equipment,Error'].concat(errors.map(e => [e.line, e.tag, e.name, e.error].map(esc).join(','))).join('\n');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
+        a.download = 'CHUB_Import_Errors.csv'; a.click();
+    }
+    if (!good.length) { showStatus('⚠️ No valid row to import (' + errors.length + ' error(s)) — error file downloaded.', false); return; }
+    const ok = await smartConfirm(good.length + ' valid row(s) will be imported' +
+        (errors.length ? ' and ' + errors.length + ' row(s) with errors will be skipped (see the downloaded error file)' : '') + '. Continue?',
+        { title: '📥 Bulk import', icon: '📥', okText: 'Import', danger: false });
+    if (!ok) return;
+    for (let i = 0; i < good.length; i += 100) {
+        const { error } = await window.FB.supabase.from('equipment').insert(good.slice(i, i + 100));
+        if (error) throw new Error(error.message + ' (rows ' + (i + 1) + '–' + Math.min(i + 100, good.length) + ')');
+    }
+    invalidateCache('equipment');
+    showStatus('✅ ' + good.length + ' equipment imported' + (errors.length ? ', ' + errors.length + ' skipped.' : '.'), true);
+    if (typeof refreshAssetsInventory === 'function') refreshAssetsInventory();
+}
+
+document.getElementById('amBulkTemplateBtn')?.addEventListener('click', bulkTemplate_);
+document.getElementById('amBulkImportBtn')?.addEventListener('click', () => document.getElementById('amBulkFile').click());
+document.getElementById('amBulkFile')?.addEventListener('change', async function () {
+    const f = this.files && this.files[0]; if (!f) return;
+    const btn = document.getElementById('amBulkImportBtn'), o = btn.innerHTML;
+    btn.disabled = true; btn.innerHTML = '⏳ Importing…';
+    try { await bulkImportEquipment_(f); } catch (e) { showStatus('⚠️ ' + e.message, false); }
+    btn.disabled = false; btn.innerHTML = o; this.value = '';
+});
+/* ============================================================
+   🏢 INFRA IN-CHARGE: Infrastructure technicians' work in OTHER departments
+   ============================================================ */
+let ICO_ROWS = [], ICO_META = {};
+
+function icoDeptOf_(dept, loc) {
+    if (normalizeText(dept) !== normalizeText(INFRA_DEPT_NAME)) return dept || '';
+    const m = String(loc || '').match(/\(([^)]+)\)\s*$/);               // "Room (Pharmacy)" added for plumbing/building jobs
+    if (m) { const k = Object.keys(DEPARTMENTS).find(d => normalizeText(d) === normalizeText(m[1])); if (k) return k; }
+    const l = normalizeText(loc);
+    if (l) {
+        const k = Object.keys(DEPARTMENTS).find(d => normalizeText(d) !== normalizeText(INFRA_DEPT_NAME) &&
+            (DEPARTMENTS[d].services || []).some(s => normalizeText(s) === l));
+        if (k) return k;
+    }
+    return '';
+}
+async function icoTechNames_() {
+    const users = await loadUsersFromFirestore();
+    return Object.keys(users).filter(n => {
+        const u = users[n];
+        if (u.role !== 'technician' && !userRecHasPermission(u, 'technician')) return false;
+        const ds = (Array.isArray(u.depts) && u.depts.length) ? u.depts : (u.dept ? [u.dept] : []);
+        return ds.some(d => normalizeText(d) === normalizeText(INFRA_DEPT_NAME));
+    }).sort();
+}
+async function renderIcOtherDept() {
+    const wrap = document.getElementById('icOtherList'); if (!wrap) return;
+    const dSel = document.getElementById('icOtherDept'), tSel = document.getElementById('icOtherTech');
+    const fromI = document.getElementById('icOtherFrom'), toI = document.getElementById('icOtherTo');
+    if (!fromI.value) { const n = new Date(); fromI.value = toIsoDate_(new Date(n.getFullYear(), n.getMonth(), 1)); toI.value = toIsoDate_(n); }
+    if (dSel.options.length <= 1) Object.keys(DEPARTMENTS).filter(d => normalizeText(d) !== normalizeText(INFRA_DEPT_NAME)).sort().forEach(d => dSel.add(new Option(d, d)));
+    renderSkeletons(wrap, 3, 'row');
+    try {
+        if (!Object.keys(LIVE_USERS).length) LIVE_USERS = await loadUsersFromFirestore();
+        const techs = await icoTechNames_();
+        if (tSel.options.length <= 1) techs.forEach(n => tSel.add(new Option(n, n)));
+        const tset = new Set(techs.map(normalizeText));
+        const from = fromI.value, to = toI.value;
+        const inR = v => { if (!v) return false; const x = String(v).slice(0, 10); return x >= from && x <= to; };
+        const [pms, curs, tasks] = await Promise.all([
+            imFetchRange_('pmLogs', 'workDate', from, to, mapFirestorePmLog),
+            fetchCurativeRequests({ forceRefresh: true }),
+            fetchAllTasks({ forceRefresh: true })
+        ]);
+        const rows = [];
+        pms.forEach(r => {
+            if (!tset.has(normalizeText(r.technician))) return;
+            if (normalizeText(r.refDept) === normalizeText(INFRA_DEPT_NAME)) return;
+            rows.push({ kind: 'PM', date: String(r.workDate).slice(0, 10), dept: r.refDept || '—', loc: r.refLocation || '—',
+                equip: (r.refEquipName || r.refType || '') + ' (' + (r.refTag || '') + ')', tech: r.technician,
+                detail: 'Preventive maintenance',
+                status: r.inchargeReviewStatus === 'rejected' ? 'Rejected' : (safeStr(r.inchargeSignedAt).trim() ? 'Co-signed' : 'Awaiting co-sign') });
+        });
+        curs.forEach(c => {
+            if (!tset.has(normalizeText(c.assignedTo))) return;
+            const d = icoDeptOf_(c.dept, c.loc); if (!d || normalizeText(d) === normalizeText(INFRA_DEPT_NAME)) return;
+            if (!(inR(c.reportedAt) || inR(c.completedAt) || inR(c.verifiedAt))) return;
+            rows.push({ kind: 'Curative', date: String(c.completedAt || c.startedAt || c.reportedAt).slice(0, 10), dept: d, loc: c.loc || '—',
+                equip: (c.equipName || c.tag || ''), tech: c.assignedTo, detail: (c.issue || '').substring(0, 90),
+                status: String(c.status || '').replace(/_/g, ' ') });
+        });
+        tasks.forEach(t => {
+            if (!tset.has(normalizeText(t.assignedTo))) return;
+            const d = icoDeptOf_(t.dept, t.location); if (!d || normalizeText(d) === normalizeText(INFRA_DEPT_NAME)) return;
+            if (!(inR(t.createdAt) || inR(t.completedAt) || inR(t.plannedDate))) return;
+            rows.push({ kind: 'Task', date: String(t.completedAt || t.plannedDate || t.createdAt).slice(0, 10), dept: d, loc: t.location || '—',
+                equip: '—', tech: t.assignedTo, detail: t.title || '', status: String(t.status || '').replace(/_/g, ' ') });
+        });
+        rows.sort((a, b) => (a.dept + a.date).localeCompare(b.dept + b.date));
+        ICO_ROWS = rows; ICO_META = { from, to };
+        drawIcOtherDept_();
+    } catch (e) { wrap.innerHTML = '<div class="info-error">⚠️ ' + escapeHtml(e.message) + '</div>'; }
+}
+function icoFiltered_() {
+    const dF = document.getElementById('icOtherDept').value, tF = document.getElementById('icOtherTech').value;
+    return ICO_ROWS.filter(r => (dF === 'all' || normalizeText(r.dept) === normalizeText(dF)) &&
+                                (tF === 'all' || normalizeText(r.tech) === normalizeText(tF)));
+}
+function drawIcOtherDept_() {
+    const rows = icoFiltered_();
+    document.getElementById('icOtherCount').textContent = rows.length;
+    const n = k => rows.filter(r => r.kind === k).length;
+    document.getElementById('icOtherKpi').innerHTML =
+        '<div class="kpi-mini kpi-blue"><div class="lbl">TOTAL</div><div class="val">' + rows.length + '</div></div>' +
+        '<div class="kpi-mini good"><div class="lbl">PMs</div><div class="val">' + n('PM') + '</div></div>' +
+        '<div class="kpi-mini bad"><div class="lbl">CURATIVES</div><div class="val">' + n('Curative') + '</div></div>' +
+        '<div class="kpi-mini warn"><div class="lbl">TASKS</div><div class="val">' + n('Task') + '</div></div>' +
+        '<div class="kpi-mini kpi-purple"><div class="lbl">DEPARTMENTS</div><div class="val">' + new Set(rows.map(r => r.dept)).size + '</div></div>';
+    const g = {};
+    rows.forEach(r => { const k = r.dept + '||' + r.tech; (g[k] = g[k] || { dept: r.dept, tech: r.tech, PM: 0, Curative: 0, Task: 0 })[r.kind]++; });
+    const sm = Object.values(g).sort((a, b) => (a.dept + a.tech).localeCompare(b.dept + b.tech));
+    document.getElementById('icOtherSummary').innerHTML = sm.length ?
+        '<h3 style="font-size:.95rem;color:#0e7490;margin:10px 0;">📊 Summary per department and technician</h3><div style="overflow-x:auto;"><table class="inv-table"><thead><tr><th>Department</th><th>Technician</th><th>PMs</th><th>Curatives</th><th>Tasks</th></tr></thead><tbody>' +
+        sm.map(x => '<tr><td>' + escapeHtml(x.dept) + '</td><td><strong>' + escapeHtml(x.tech) + '</strong></td><td>' + x.PM + '</td><td>' + x.Curative + '</td><td>' + x.Task + '</td></tr>').join('') + '</tbody></table></div>' : '';
+    document.getElementById('icOtherList').innerHTML = rows.length ?
+        '<h3 style="font-size:.95rem;color:#0e7490;margin:14px 0 10px;">📋 Detail</h3><div style="overflow-x:auto;"><table class="inv-table"><thead><tr><th>Date</th><th>Type</th><th>Department</th><th>Location</th><th>Equipment</th><th>Technician</th><th>Details</th><th>Status</th></tr></thead><tbody>' +
+        rows.map(r => '<tr><td>' + formatDateOnly(r.date) + '</td><td>' + ({ PM: '🔧 PM', Curative: '🚨 Curative', Task: '📋 Task' }[r.kind]) + '</td><td>' + escapeHtml(r.dept) + '</td><td>' + escapeHtml(r.loc) +
+            '</td><td>' + escapeHtml(r.equip) + '</td><td>' + escapeHtml(r.tech) + '</td><td>' + escapeHtml(r.detail) + '</td><td>' + escapeHtml(r.status) + '</td></tr>').join('') + '</tbody></table></div>'
+        : '<div style="text-align:center;padding:18px;color:#9cb9d0;font-style:italic;">📭 No Infrastructure work found in other departments for this period.</div>';
+}
+async function icoPdf_() {
+    const rows = icoFiltered_();
+    if (!rows.length) { showStatus('📭 Nothing to download.', false); return; }
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const m = 14, pW = 297, pH = 210, cW = pW - m * 2;
+    const s = x => pdfSanitize(x == null ? '' : String(x)) || '-';
+    let y = drawChubHeader(doc, {
+        title: 'INFRASTRUCTURE WORK IN OTHER DEPARTMENTS',
+        subtitle: formatDateOnly(ICO_META.from) + ' to ' + formatDateOnly(ICO_META.to) + '   |   ' + rows.length + ' activity(ies)',
+        ref: 'CHUB/INFRA-OD/' + new Date().toISOString().slice(0, 10).replace(/-/g, ''), date: new Date().toLocaleDateString('en-GB')
+    });
+    const n = k => rows.filter(r => r.kind === k).length;
+    const tiles = [['TOTAL', rows.length, [238, 246, 252], [11, 59, 92]], ['PMs', n('PM'), [226, 240, 230], [27, 107, 63]],
+        ['CURATIVES', n('Curative'), [255, 230, 230], [179, 58, 58]], ['TASKS', n('Task'), [255, 243, 205], [122, 83, 0]],
+        ['DEPARTMENTS', new Set(rows.map(r => r.dept)).size, [243, 232, 255], [93, 53, 120]]];
+    const kW = (cW - 4 * 3) / 5;
+    tiles.forEach((k, i) => drawKpiTile(doc, m + i * (kW + 3), y, kW, 16, k[0], String(k[1]), null, k[2], k[3]));
+    y += 22;
+    const g = {};
+    rows.forEach(r => { const k = r.dept + '||' + r.tech; (g[k] = g[k] || { dept: r.dept, tech: r.tech, PM: 0, Curative: 0, Task: 0 })[r.kind]++; });
+    doc.autoTable({ startY: y, margin: { left: m, right: m, top: 18 }, head: [['Department', 'Technician', 'PMs', 'Curatives', 'Tasks']],
+        body: Object.values(g).sort((a, b) => (a.dept + a.tech).localeCompare(b.dept + b.tech)).map(x => [s(x.dept), s(x.tech), x.PM, x.Curative, x.Task]),
+        theme: 'striped', styles: { fontSize: 8, cellPadding: 1.6 }, headStyles: { fillColor: [14, 116, 144], textColor: 255 } });
+    y = doc.lastAutoTable.finalY + 8;
+    doc.autoTable({ startY: y, margin: { left: m, right: m, top: 18 }, head: [['Date', 'Type', 'Department', 'Location', 'Equipment', 'Technician', 'Details', 'Status']],
+        body: rows.map(r => [formatDateOnly(r.date), r.kind, s(r.dept), s(r.loc), s(r.equip), s(r.tech), s(r.detail), s(r.status)]),
+        theme: 'striped', styles: { fontSize: 7.2, cellPadding: 1.4, overflow: 'linebreak' }, headStyles: { fillColor: [30, 74, 109], textColor: 255 },
+        columnStyles: { 6: { cellWidth: 60 } },
+        didDrawPage: d => { if (d.pageNumber > 1) drawChubSlimHeader(doc, { title: 'WORK IN OTHER DEPARTMENTS (cont.)', ref: 'CHUB/INFRA-OD' }); } });
+    y = doc.lastAutoTable.finalY + 8;
+    if (y + 22 > pH - 20) { doc.addPage(); y = drawChubSlimHeader(doc, { title: 'WORK IN OTHER DEPARTMENTS (cont.)', ref: 'CHUB/INFRA-OD' }); }
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(31, 60, 84);
+    doc.text('Prepared by (In-Charge): ' + s(currentLoggedInName) + '   |   ' + new Date().toLocaleString('en-GB'), m, y + 4);
+    try { const sg = await getDisposalSignerSig(currentLoggedInName); if (sg && sg.url) doc.addImage(sg.url, getImageFormat(sg.url), m, y + 6, 40, 14); } catch (e) { }
+    const tp = doc.internal.getNumberOfPages();
+    for (let p = 1; p <= tp; p++) { doc.setPage(p); drawChubFooter(doc, p, tp); }
+    doc.save('CHUB_Infra_Work_Other_Depts_' + ICO_META.from + '_to_' + ICO_META.to + '.pdf');
+    showStatus('📄 Report downloaded.', true);
+}
+document.getElementById('icOtherRefresh')?.addEventListener('click', renderIcOtherDept);
+document.getElementById('icOtherFrom')?.addEventListener('change', renderIcOtherDept);
+document.getElementById('icOtherTo')?.addEventListener('change', renderIcOtherDept);
+document.getElementById('icOtherDept')?.addEventListener('change', drawIcOtherDept_);
+document.getElementById('icOtherTech')?.addEventListener('change', drawIcOtherDept_);
+document.getElementById('icOtherPdf')?.addEventListener('click', async function () {
+    const o = this.innerHTML; this.disabled = true; this.innerHTML = '⏳ …';
+    try { await icoPdf_(); } catch (e) { showStatus('⚠️ ' + e.message, false); }
+    this.disabled = false; this.innerHTML = o;
+});
         })();
+
+
     </script>
 
     <!-- ===================== LANGUAGE ENGINE (EN / FR) ===================== -->
