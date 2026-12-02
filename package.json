@@ -1,0 +1,16 @@
+{
+  "name": "chub-maint-fleet-optimized",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build:js": "terser app.js --compress --mangle --output app.min.js && terser supabase-init.js --compress --mangle --module --output supabase-init.min.js && terser loginbusy.js --compress --mangle --output loginbusy.min.js && terser lang.js --compress --mangle --output lang.min.js",
+    "build:css": "cleancss --output style.min.css style.css",
+    "build:html": "html-minifier-terser --collapse-whitespace --remove-comments --output index.html index.SOURCE.html",
+    "build": "npm run build:js && npm run build:css && npm run build:html"
+  },
+  "devDependencies": {
+    "terser": "^5.39.0",
+    "clean-css-cli": "^5.6.3",
+    "html-minifier-terser": "^7.2.0"
+  }
+}
