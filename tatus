@@ -1,0 +1,70 @@
+ .firebaserc                                        |     5 [32m+[m
+ .gitignore                                         |    25 [32m+[m
+ Config.csv                                         |     4 [32m+[m
+ Ref_Inventory.csv                                  |    36 [32m+[m
+ SDK setup and configuration.txt                    |    21 [32m+[m
+ android.keystore                                   |   Bin [31m0[m -> [32m2714[m bytes
+ app/build.gradle                                   |   213 [32m+[m
+ app/src/main/AndroidManifest.xml                   |   200 [32m+[m
+ .../twa/Application.java                           |    29 [32m+[m
+ .../twa/DelegationService.java                     |    14 [32m+[m
+ .../twa/LauncherActivity.java                      |    54 [32m+[m
+ .../drawable-anydpi/shortcut_legacy_background.xml |    25 [32m+[m
+ .../res/drawable-hdpi/ic_notification_icon.png     |   Bin [31m0[m -> [32m1277[m bytes
+ app/src/main/res/drawable-hdpi/splash.png          |   Bin [31m0[m -> [32m21915[m bytes
+ .../res/drawable-mdpi/ic_notification_icon.png     |   Bin [31m0[m -> [32m780[m bytes
+ app/src/main/res/drawable-mdpi/splash.png          |   Bin [31m0[m -> [32m12843[m bytes
+ .../res/drawable-xhdpi/ic_notification_icon.png    |   Bin [31m0[m -> [32m1685[m bytes
+ app/src/main/res/drawable-xhdpi/splash.png         |   Bin [31m0[m -> [32m34984[m bytes
+ .../res/drawable-xxhdpi/ic_notification_icon.png   |   Bin [31m0[m -> [32m2524[m bytes
+ app/src/main/res/drawable-xxhdpi/splash.png        |   Bin [31m0[m -> [32m65973[m bytes
+ .../res/drawable-xxxhdpi/ic_notification_icon.png  |   Bin [31m0[m -> [32m3417[m bytes
+ app/src/main/res/drawable-xxxhdpi/splash.png       |   Bin [31m0[m -> [32m104585[m bytes
+ app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml |    33 [32m+[m
+ app/src/main/res/mipmap-hdpi/ic_launcher.png       |   Bin [31m0[m -> [32m2524[m bytes
+ app/src/main/res/mipmap-hdpi/ic_maskable.png       |   Bin [31m0[m -> [32m4554[m bytes
+ app/src/main/res/mipmap-mdpi/ic_launcher.png       |   Bin [31m0[m -> [32m1685[m bytes
+ app/src/main/res/mipmap-mdpi/ic_maskable.png       |   Bin [31m0[m -> [32m2902[m bytes
+ app/src/main/res/mipmap-xhdpi/ic_launcher.png      |   Bin [31m0[m -> [32m3417[m bytes
+ app/src/main/res/mipmap-xhdpi/ic_maskable.png      |   Bin [31m0[m -> [32m6179[m bytes
+ app/src/main/res/mipmap-xxhdpi/ic_launcher.png     |   Bin [31m0[m -> [32m5424[m bytes
+ app/src/main/res/mipmap-xxhdpi/ic_maskable.png     |   Bin [31m0[m -> [32m10333[m bytes
+ app/src/main/res/mipmap-xxxhdpi/ic_launcher.png    |   Bin [31m0[m -> [32m7323[m bytes
+ app/src/main/res/mipmap-xxxhdpi/ic_maskable.png    |   Bin [31m0[m -> [32m14677[m bytes
+ app/src/main/res/raw/web_app_manifest.json         |     1 [32m+[m
+ app/src/main/res/values/colors.xml                 |    18 [32m+[m
+ app/src/main/res/values/strings.xml                |    42 [32m+[m
+ app/src/main/res/xml/filepaths.xml                 |    18 [32m+[m
+ app/src/main/res/xml/shortcuts.xml                 |     1 [32m+[m
+ appscript withou QR codes.txt                      |   413 [32m+[m
+ build.gradle                                       |    42 [32m+[m
+ firebase-messaging.js                              |    48 [32m+[m
+ firebase.json                                      |    39 [32m+[m
+ firebase.txt                                       |    21 [32m+[m
+ firestore.indexes.json                             |     4 [32m+[m
+ firestore.rules                                    |    32 [32m+[m
+ freeze ok witout QR codes.txt                      |  1735 [32m++[m
+ good html without side nar menu.txt                | 21517 [32m+++++++++++++[m
+ gradle.properties                                  |    14 [32m+[m
+ gradle/wrapper/gradle-wrapper.jar                  |   Bin [31m0[m -> [32m55616[m bytes
+ gradle/wrapper/gradle-wrapper.properties           |     8 [32m+[m
+ gradlew                                            |   249 [32m+[m
+ gradlew.bat                                        |    92 [32m+[m
+ import.js                                          |   130 [32m+[m
+ index.cjs                                          |  1430 [32m+[m
+ index.html                                         | 30134 [32m++++++++++++++++++[m[31m-[m
+ manifest-checksum.txt                              |     1 [32m+[m
+ package-lock.json                                  |  2240 [32m+[m[31m-[m
+ package.json                                       |    21 [32m+[m
+ settings.gradle                                    |     1 [32m+[m
+ store_icon.png                                     |   Bin [31m0[m -> [32m18681[m bytes
+ supabase/.temp/cli-latest                          |     0
+ supabase/.temp/linked-project.json                 |     1 [32m+[m
+ supabase/config.toml                               |   437 [32m+[m
+ supabase/functions/send-push/.npmrc                |     3 [32m+[m
+ supabase/functions/send-push/deno.json             |     6 [32m+[m
+ supabase/functions/send-push/index.ts              |    75 [32m+[m
+ sync.cjs                                           |  1343 [32m+[m
+ twa-manifest.json                                  |    47 [32m+[m
+ version.json                                       |     5 [32m+[m
+ 69 files changed, 60796 insertions(+), 31 deletions(-)
