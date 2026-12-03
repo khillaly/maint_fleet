@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+
+    // ── USERS: block role escalation ─────────────────────────────
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create: if signedIn();
+      // 👇 Prevent anyone from making themselves supervisor / admin
+      allow update: if signedIn()
+        && request.resource.data.role == resource.data.role;
+      allow delete: if signedIn();
+    }
+
+    // ── CONFIG (PFX + signatures): prevent tampering ──
+    match /config/{docId} {
+      allow read: if signedIn();
+      allow write: if false; 
+    }
+
+    match /equipment/{id}          { allow read, write: if signedIn(); }
+    match /pmLogs/{id}             { allow read, create, update: if signedIn(); allow delete: if false; }
+    match /notifications/{id}      { allow read, write: if signedIn(); }
+    match /tasks/{id}              { allow read, write: if signedIn(); allow delete: if false; }
+    match /curativeRequests/{id}   { allow read, write: if signedIn(); allow delete: if false; }
+    match /disposalRequests/{id}   { allow read, write: if signedIn(); allow delete: if false; }
+    match /technicianSchedules/{id}{ allow read, write: if signedIn(); }
+    match /timetablePDFs/{id}      { allow read, write: if signedIn(); }
+  }
+}

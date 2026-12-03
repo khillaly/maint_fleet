@@ -1,0 +1,25 @@
+# ===== Dependencies & Build Artifacts (Large, do not upload) =====
+node_modules/
+build/
+.gradle/
+app/build/
+*.apk
+*.aab
+
+# ===== Firebase & Sensitive Credentials (NEVER upload) =====
+serviceAccountKey.json
+*-firebase-adminsdk-*.json
+*service-account*.json
+.firebase/
+firebase-debug.log
+
+# ===== Local Environments & Cache =====
+.vscode/
+.idea/
+*.iml
+*.log
+.DS_Store
+
+# ===== Other temporary files =====
+*.tmp
+*.bak
