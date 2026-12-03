@@ -6718,7 +6718,13 @@ body.dark #appFooter{background:rgba(15,23,42,.97);color:#cbd5e1;border-top-colo
                 <label for="editRefOwner">Assign Owner / Technician *</label>
                 <select id="editRefOwner"></select>
             </div>
-                        <div id="editRefLabWrap"></div>
+                        <div class="field-group" id="editRefChecklistWrap" style="display:none;background:#f0fdf4;border:1.5px solid #b8dfc3;border-radius:16px;padding:14px 16px;">
+    <label for="editRefChecklist">📋 PM Inspection Checklist</label>
+    <div id="editRefChecklistHint" style="font-size:.8rem;color:#5b7b96;margin:4px 0 8px;">One item per line. Start a line with <code style="background:#eef6fc;padding:1px 6px;border-radius:4px;"># Section Name</code> to create a section.</div>
+    <textarea id="editRefChecklist" class="remark-input" rows="9"></textarea>
+    <div style="font-size:.78rem;color:#7a5300;margin-top:6px;">⚠️ This checklist is shared by <strong>every unit of the same type</strong>. Your changes apply to all of them.</div>
+</div>
+<div id="editRefLabWrap"></div>
             <div class="modal-actions">
                 <button class="btn-cancel" id="editRefCancel">Cancel</button>
                 <button class="btn-go" id="editRefSave">💾 Save Changes</button>
@@ -11651,7 +11657,37 @@ if (_isBioDept && _catChosen !== 'biomedical' && _catChosen !== 'equipment') {
                 });
             }
             editRefDeptSelect?.addEventListener('change', populateEditRefServiceSelect);
-
+async function loadEditChecklist_(reset) {
+    const wrap = document.getElementById('editRefChecklistWrap');
+    const ta = document.getElementById('editRefChecklist');
+    const hint = document.getElementById('editRefChecklistHint');
+    if (!wrap || !ta) return;
+    const cat = document.getElementById('editRefCategory').value;
+    if (!CUSTOM_PM_CATEGORIES.includes(cat) || currentRole === 'assetsmanager') {
+        wrap.style.display = 'none'; ta.dataset.loadedKey = ''; return;
+    }
+    wrap.style.display = 'block';
+    const type = getSelectedRefType('editRef');
+    const key = bioTypeKey(type);
+    if (!key) { ta.value = ''; ta.dataset.loadedKey = ''; return; }
+    if (!reset && ta.dataset.loadedKey === key) return;
+    delete BIO_CHECKLIST_CACHE[key];                       // always read the latest saved version
+    const ex = await fetchBioChecklist(type);
+    if (bioTypeKey(getSelectedRefType('editRef')) !== key) return;   // user changed type meanwhile
+    ta.dataset.loadedKey = key;
+    if (ex) {
+        ta.value = checklistToText(normalizeLegacyChecklist(ex));
+        hint.innerHTML = '✅ Current checklist for <strong>' + escapeHtml(ex.typeName) + '</strong> loaded (last saved by ' + escapeHtml(ex.updatedBy || '—') + '). Edit, add or delete lines.';
+    } else {
+        ta.value = (cat === 'biomedical') ? bioSuggestChecklist(type) : '';
+        hint.innerHTML = 'No checklist saved yet for this type — write one below.';
+    }
+}
+document.getElementById('editRefType')?.addEventListener('change', () => setTimeout(() => loadEditChecklist_(false), 300));
+document.getElementById('editRefTypeManual')?.addEventListener('input', () => {
+    clearTimeout(window.__editClTmr);
+    window.__editClTmr = setTimeout(() => loadEditChecklist_(false), 450);
+});
             async function openEditRefModal(ref) {
                 populateEditRefDeptSelect();
                 document.getElementById('editRefTag').value = ref.tag || '';
@@ -11726,6 +11762,7 @@ if (_isBioDept && _catChosen !== 'biomedical' && _catChosen !== 'equipment') {
                 }
                 editRefModal._originalRef = ref;
                 labMount_('editRef', ref.dept, ref._docId, true);
+                loadEditChecklist_(true);
                 editRefModal.classList.add('show');
             }
             document.getElementById('editRefCancel')?.addEventListener('click',
@@ -11778,7 +11815,13 @@ if (_isBioDept && _catChosen !== 'biomedical' && _catChosen !== 'equipment') {
                 btn.disabled = true;
                 btn.innerHTML = '⏳ Saving...';
                 try {
-                    const res = await editInventoryItemInCloud(original, updated, currentLoggedInName);
+    const _clWrap = document.getElementById('editRefChecklistWrap');
+    if (_clWrap && _clWrap.style.display !== 'none') {
+        const parsed = parseStructuredChecklist(document.getElementById('editRefChecklist').value);
+        if (!parsed.flatItems.length) throw new Error('Checklist cannot be empty. Add at least one item.');
+        await saveBioChecklist(updated.type, parsed, updated.equipCategory);
+    }
+    const res = await editInventoryItemInCloud(original, updated, currentLoggedInName);
                     if (isLabDept_(updated.dept)) await labSave_(res.id, labCollect_('editRef'));
                     if (PENDING_EDIT_REF_PHOTO_CHANGED && res.id) {
                         await saveEquipmentPhoto(res.id, PENDING_EDIT_REF_PHOTO || '');
@@ -11793,6 +11836,7 @@ if (_isBioDept && _catChosen !== 'biomedical' && _catChosen !== 'equipment') {
                     if (i !== -1) REF_INVENTORY[i] = { ...REF_INVENTORY[i], ...updated };
                     cacheInventoryLocally(currentLoggedInName, REF_INVENTORY);
                     if (currentRole === 'technician') renderRefSelector();
+                    if (currentRole === 'technician') updateRefBanner();   // reload the checklist on the PM page
                     if (currentRole === 'assetsmanager') refreshAssetsInventory();
                     if (currentRole === 'supervisor') refreshSupervisorInventory();
                     if (isInchargeEditor_()) loadDepartmentInventory();
@@ -12117,8 +12161,10 @@ window.__ckOwner = '';
                 refreshBioChecklistBlock(true);
             });
             document.getElementById('editRefCategory')?.addEventListener('change', async function () {
-                await populateTypeSelect(document.getElementById('editRefType'), this.value);
-            });
+    await populateTypeSelect(document.getElementById('editRefType'), this.value);
+    loadEditChecklist_(true);
+});
+            
 
             /* ============================================================
                TECHNICIAN DISPLAY & ROLE VISIBILITY
@@ -12888,11 +12934,7 @@ if (otherCard) otherCard.style.display = isInfraIC ? 'block' : 'none';
                 br.className = 'sticker-brand';
                 br.textContent = (ref.brand || '') + ' ' + (ref.model || '');
                 s.appendChild(br);
-                const stt = document.createElement('div');
-                const _nw = (ref.workingStatus || 'Working') === 'Not Working';
-                stt.className = 'sticker-status ' + (_nw ? 'nw' : 'ok');
-                stt.textContent = _nw ? '⛔ NOT WORKING' : '✅ WORKING';
-                s.appendChild(stt);
+                // status intentionally NOT printed on sticker — live status only shown when scanned
                 const h = document.createElement('div');
                 h.className = 'sticker-hint';
                 h.textContent = '📱 Scan for live PM status + tech contact';
@@ -12920,17 +12962,10 @@ if (otherCard) otherCard.style.display = isInfraIC ? 'block' : 'none';
                     h.className = 'qr-cat-heading';
                     h.textContent = g.label + ' (' + (g.working.length + g.notWorking.length) + ')';
                     frag.appendChild(h);
-                    [['✅ Working', g.working, 'ok'], ['⛔ Not working', g.notWorking, 'nw']].forEach(([t, list, k]) => {
-                        if (!list.length) return;
-                        const sh = document.createElement('div');
-                        sh.className = 'qr-sub-heading ' + k;
-                        sh.textContent = t + ' — ' + list.length;
-                        frag.appendChild(sh);
-                        const grid = document.createElement('div');
-                        grid.className = 'qr-sticker-grid';
-                        list.forEach(r => grid.appendChild(buildStickerHtml(r, size)));
-                        frag.appendChild(grid);
-                    });
+                    const grid = document.createElement('div');
+                    grid.className = 'qr-sticker-grid';
+                    g.working.concat(g.notWorking).forEach(r => grid.appendChild(buildStickerHtml(r, size)));
+                    frag.appendChild(grid);
                 });
                 return frag;
             }
