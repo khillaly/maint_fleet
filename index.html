@@ -4381,6 +4381,9 @@ body.dark #appFooter{background:rgba(15,23,42,.97);color:#cbd5e1;border-top-colo
 
             <!-- FORM VIEW (Only for Infrastructure Technicians) -->
             <div id="monitorFormWrap" style="display: none;">
+                <div id="weeklyHeading" style="display:none;margin:0 0 16px;padding:12px 18px;background:linear-gradient(90deg,#1e4a6d,#0b3d91);color:#fff;border-radius:16px;font-weight:800;">
+                    📊 Weekly Inspection — <span style="font-weight:500;opacity:.9;">select the unit above, then fill the weekly checklist</span>
+                </div>
                 <div class="card" style="margin-bottom: 24px;">
                     <div class="card-body">
                         <div class="field-group">
@@ -4981,7 +4984,8 @@ body.dark #appFooter{background:rgba(15,23,42,.97);color:#cbd5e1;border-top-colo
                     <span class="collapse-caret">▼</span>
                 </div>
                 <div class="card-body">
-                    <div class="filter-selector" id="techTaskFilterBar" style="margin-bottom:12px;">
+                    <div style="margin-bottom:12px;"><button class="btn-primary" id="techCreateOwnTaskBtn" style="padding:10px 22px;font-size:.9rem;">➕ Create my own task</button></div>
+<div class="filter-selector" id="techTaskFilterBar" style="margin-bottom:12px;">
                         <div class="filter-chip active" data-status="open">🔧 Open (pending + in progress + paused)</div>
                         <div class="filter-chip" data-status="paused">⏸️ Paused</div>
                         <div class="filter-chip" data-status="completed">📸 Awaiting Verification</div>
@@ -5006,7 +5010,8 @@ body.dark #appFooter{background:rgba(15,23,42,.97);color:#cbd5e1;border-top-colo
                 <div class="card-body">
                     <p style="font-size:.88rem;color:#8f2929;margin-bottom:14px;">Curative requests raised by the
                         in-charge for your department. Fix the unit and submit for verification.</p>
-                    <div class="filter-selector" id="techCurativeFilterBar" style="margin-bottom:12px;">
+                    <div style="margin-bottom:12px;"><button class="btn-primary" id="techRaiseCurativeBtn" style="padding:10px 22px;font-size:.9rem;background:#b33a3a;">🚨 Raise my own curative job</button></div>
+<div class="filter-selector" id="techCurativeFilterBar" style="margin-bottom:12px;">
                         <div class="filter-chip active" data-status="open">🔧 Open (pending + in progress + paused)</div>
                         <div class="filter-chip" data-status="paused">⏸️ Paused</div>
                         <div class="filter-chip" data-status="completed">📸 Awaiting Verification</div>
@@ -15614,6 +15619,9 @@ if (window.chubDesktop && window.chubDesktop.setBadge) {
 if (!n) return;
 if (n.type && n.type.startsWith('req_')) { showView('req-main'); return; }
 ['pmLogs', 'curative', 'tasks'].forEach(invalidateCache);
+if (/self-initiated/i.test(n.title || '') && currentRole === 'incharge') {
+    showView('ic-team-tracking'); refreshIcTeamTracking(); return;
+}
 
 if (n.type === 'user_feedback') {
     if (currentRole === 'supervisor') {
@@ -16863,6 +16871,7 @@ return true;
                         normalizeText(c.reportedBy) === normalizeText(currentLoggedInName) ||
                         normalizeText(c.assignedTo) === normalizeText(currentLoggedInName) ||
                         involvedInCur_(c, currentLoggedInName) ||
+                        (isInfrastructureUser() && normalizeText(c.reportedBy) === normalizeText(c.assignedTo) && userInDept_(c.assignedTo, INFRA_DEPT_NAME)) ||
                         // 🔥 FALLBACK: Guarantee the In-Charge sees ANY Level-1 escalation in their department
                         (c.escalated === true && c.escalationLevel === 1 && !c.escalationResolved && userInDept_(c.escalatedBy, myWorkDept_()))
                     );
@@ -17088,7 +17097,15 @@ bindCurativeButtons(wrap, all, { canVerify: _canVerify });
                     }
                 } catch (e) { errorEl.textContent = '⚠️ ' + e.message; }
                 document.getElementById('raiseCurativeModal').classList.add('show');
-                markAvailabilityInSelect_(assignSel, toIsoDate_(new Date()));
+                assignSel.disabled = false;
+if (currentRole === 'technician') {
+    assignSel.innerHTML = '';
+    const _me = document.createElement('option');
+    _me.value = currentLoggedInName; _me.textContent = currentLoggedInName + ' (me — self-initiated)';
+    assignSel.appendChild(_me); assignSel.value = currentLoggedInName; assignSel.disabled = true;
+} else {
+    markAvailabilityInSelect_(assignSel, toIsoDate_(new Date()));
+}
             }
             async function saveCurativeRequest() {
                 const errorEl = document.getElementById('curativeRaiseError');
@@ -17192,7 +17209,7 @@ if (!recs.length) {
     if (sup) recs = [sup.name || Object.keys(LIVE_USERS).find(k => LIVE_USERS[k] === sup)];
 }
 if (!recs.length) { errorEl.textContent = '⚠️ No technician is available for this department. Ask the Manager to assign one manually.'; btn.disabled = false; btn.innerHTML = o; return; }
-                    for (const r of recs) {
+                 for (const r of recs.filter(n => normalizeText(n) !== normalizeText(currentLoggedInName))) {
                         await createNotification({
                             recipient: r,
                             type: 'curative_request',
@@ -17203,9 +17220,15 @@ if (!recs.length) { errorEl.textContent = '⚠️ No technician is available for
                             relatedDept: dept
                         });
                     }
-                    showStatus('🚨 Sent to ' + (recs.length || 0) + ' technician(s).', true);
+                    if (currentRole === 'technician') {
+    await notifyInfraIncharges_('curative_request', '🙋 Self-initiated curative — ' + tag,
+        `${currentLoggedInName} reported and will repair: [${prio.toUpperCase()}] ${loc} · ${issue.substring(0, 110)}`,
+        id, tag, dept);
+}
+showStatus('🚨 Sent to ' + (recs.length || 0) + ' technician(s).', true);
                     document.getElementById('raiseCurativeModal').classList.remove('show');
-                    if (currentRole === 'duty_coordinator') await refreshDutyCurative();
+                    if (currentRole === 'technician') await refreshTechnicianCurative();
+else if (currentRole === 'duty_coordinator') await refreshDutyCurative();
                     else await refreshInchargeCurative();
                     await renderNotificationBell();
                 } catch (e) {
@@ -17255,7 +17278,7 @@ const ok = await updateCurativeRequest(id, { status: 'in_progress', assignedTo: 
                 if (!ok) { showStatus('⚠️ Failed.', false); return; }
                 const all = await fetchCurativeRequests({});
                 const c = all.find(x => x._docId === id);
-                if (c && c.reportedBy) {
+                if (c && c.reportedBy && normalizeText(c.reportedBy) !== normalizeText(currentLoggedInName)) {
                     await createNotification({
                         recipient: c.reportedBy,
                         type: 'curative_started',
@@ -17300,7 +17323,10 @@ const ok = await updateCurativeRequest(id, { status: 'in_progress', assignedTo: 
                         completedAt: 'NOW'
                     });
                     if (!ok) throw new Error('Failed');
-                    if (c.reportedBy) {
+                    if (currentRole === 'technician' && normalizeText(c.reportedBy) === normalizeText(c.assignedTo)) {
+    await notifyInfraIncharges_('curative_completed', '📸 Self-initiated curative ready for verification — ' + c.tag,
+        `${currentLoggedInName} completed the work at ${c.loc}.`, c._docId, c.tag, c.dept);
+} else if (c.reportedBy) {
                         await createNotification({
                             recipient: c.reportedBy,
                             type: 'curative_completed',
@@ -17380,6 +17406,7 @@ const ok = await updateCurativeRequest(id, { status: 'in_progress', assignedTo: 
                     showStatus(approve ? '✅ Verified.' : '❌ Rejected.', approve);
                     modal.classList.remove('show');
                     await refreshInchargeCurative();
+                    if (isInfrastructureUser() && typeof refreshIcTeamTracking === 'function') refreshIcTeamTracking();
                     await renderNotificationBell();
                 } catch (e) { errorEl.textContent = '⚠️ ' + (e.message || 'Failed.'); }
                 btn.disabled = false;
@@ -21372,7 +21399,17 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
                 });
             }
 
-            function renderTaskCard(t, opts) {
+            function isSelfJob_(by, to) { return currentRole === 'technician' && normalizeText(by) === normalizeText(to); }
+async function notifyInfraIncharges_(type, title, message, docId, tag, dept) {
+    try {
+        const ics = await findDeptIncharges_(INFRA_DEPT_NAME, currentLoggedInName);
+        for (const n of ics) {
+            await createNotification({ recipient: n, type, title, message,
+                relatedDocId: docId || '', relatedTag: tag || '', relatedDept: dept || '' });
+        }
+    } catch (e) { console.warn('[notifyInfraIncharges_]', e); }
+}
+function renderTaskCard(t, opts) {
                 opts = opts || {};
                 const sl = TASK_STATUS_LABELS[t.status] || t.status;
                 const pl = (t.priority || 'medium').charAt(0).toUpperCase() + (t.priority || 'medium').slice(1);
@@ -21622,7 +21659,14 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
                     if (!av.available) { hint.innerHTML = offDutyHintHtml_(av, t, sel); return; }
                     hint.innerHTML = renderAvailabilityBadge(av);
                 };
-                sel.onchange = updateAvail;
+                if (currentRole === 'technician') {
+    sel.innerHTML = '';
+    const _me = document.createElement('option');
+    _me.value = currentLoggedInName; _me.textContent = currentLoggedInName + ' (me — self-initiated)';
+    _me.dataset.role = 'technician';
+    sel.appendChild(_me); sel.value = currentLoggedInName; sel.disabled = true;
+} else { sel.disabled = false; }
+sel.onchange = updateAvail;
                 const refreshAll = async () => {
                     await markAvailabilityInSelect_(sel, document.getElementById('taskPlannedDate').value);
                     await updateAvail();
@@ -21679,12 +21723,17 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
                         availabilityNote: override ? (av.reason || '') : ''
                     });
                     invalidateCache('tasks');
-                    await createTaskNotification(assignedTo, 'task_assigned',
+                    if (normalizeText(assignedTo) !== normalizeText(currentLoggedInName)) await createTaskNotification(assignedTo, 'task_assigned',
                         '📋 New Activity Assigned — ' + title,
                         `${currentLoggedInName} assigned you "${title}" for ${formatDateOnly(plannedDate)}. Priority: ${priority.toUpperCase()}.${override ? ' ⚠️ Assigned despite unavailability.' : ''}`,
                         { _docId: id, title, dept: taskCreatorDept_() });
 
-                    showStatus('✅ Task created and assigned.', true);
+                    if (normalizeText(assignedTo) === normalizeText(currentLoggedInName)) {
+    await notifyInfraIncharges_('task_assigned', '🙋 Self-initiated task — ' + title,
+        `${currentLoggedInName} created "${title}" (planned ${formatDateOnly(plannedDate)}). You will verify it when completed.`,
+        id, title, taskCreatorDept_());
+}
+showStatus('✅ Task created and assigned.', true);
                     document.getElementById('createTaskModal').classList.remove('show');
                     refreshAllTaskViews();
                 } catch (e) {
@@ -21738,7 +21787,7 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
                 });
                 if (!ok) { showStatus('⚠️ Failed to start task.', false); return; }
                 await updateTaskDoc(id, { history: pushHist_(await freshTaskHist_(id), { action: 'started' }) });
-                await createTaskNotification(t.assignedBy, 'task_started',
+                if (normalizeText(t.assignedBy) !== normalizeText(currentLoggedInName)) await createTaskNotification(t.assignedBy, 'task_started',
                     '🔧 Task started — ' + t.title,
                     `${currentLoggedInName} started the task.`, t);
                 showStatus('🔧 Task started.', true);
@@ -21773,7 +21822,10 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
                     });
                     if (!ok) throw new Error('Update failed');
                     await updateTaskDoc(t._docId, { history: pushHist_(await freshTaskHist_(t._docId), { action: 'completed', reason: notes }) });
-                    await createTaskNotification(t.assignedBy, 'task_completed',
+                    if (isSelfJob_(t.assignedBy, t.assignedTo)) await notifyInfraIncharges_('task_completed',
+    '📸 Self-initiated task completed — ' + t.title,
+    `${currentLoggedInName}: ${notes.substring(0, 120)}`, t._docId, t.title, t.dept);
+else await createTaskNotification(t.assignedBy, 'task_completed',
                         '📸 Task completed — ' + t.title,
                         `${currentLoggedInName}: ${notes.substring(0, 120)}`, t);
                     showStatus('📸 Submitted for verification.', true);
@@ -22006,7 +22058,7 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
                 btn.disabled = false;
                 btn.innerHTML = orig;
             }
-            /* ============================================================
+                        /* ============================================================
                ESCALATE TASK (same flow as curative escalation)
                Technician  -> In-Charge of the technician's department
                In-Charge   -> Department manager
@@ -22095,7 +22147,6 @@ document.getElementById('dcSchedNext')?.addEventListener('click', () => {
                         status: 'pending',
                         assignedTo: targetUser,
                         targetRole: 'incharge',      // so the receiver can delegate it to a technician
-                        teamLeader: '', teamMembers: [],
                         startedAt: '',
                         pauseReason: '',
                         escalated: true,
@@ -22627,6 +22678,14 @@ document.getElementById('tasksRepGenerate')?.addEventListener('click', async fun
 });
 
             document.getElementById('createTaskBtn')?.addEventListener('click', openCreateTaskModal);
+document.getElementById('techCreateOwnTaskBtn')?.addEventListener('click', () => {
+    if (!isInfrastructureUser()) { toast('Only Infrastructure technicians can create their own tasks.', 'warn'); return; }
+    openCreateTaskModal();
+});
+document.getElementById('techRaiseCurativeBtn')?.addEventListener('click', () => {
+    if (!isInfrastructureUser()) { toast('Only Infrastructure technicians can raise their own curative jobs.', 'warn'); return; }
+    openRaiseCurativeModal();
+});
 
             /* ===== IN-CHARGE: create tasks for own technicians ===== */
             function isInchargeTaskCreator_() {
@@ -25255,7 +25314,8 @@ document.getElementById('delegateCurativeSaveBtn')?.addEventListener('click', sa
                             return true;
                         });
                     } else hideCurativeBioUi();
-                    const catLabel = catVal === 'Refrigeration' ? 'fridge / freezer'
+                    if (currentRole === 'technician') mine = mine.filter(a => sameOwner(getInventoryOwner(a), currentLoggedInName));
+const catLabel = catVal === 'Refrigeration' ? 'fridge / freezer'
                                    : catVal === 'AirConditioner' ? 'air conditioner'
                                    : 'biomedical equipment';
 
@@ -26580,7 +26640,7 @@ document.body.insertAdjacentHTML('beforeend', `
 
 function wrDept_() {
     if (currentRole === 'head_biomedical') return BIOMEDICAL_DEPT_NAME;
-    return currentInchargeDept || inferDepartmentFromIncharge(currentLoggedInName) || '';
+    return currentInchargeDept || inferDepartmentFromIncharge(currentLoggedInName) || (currentRole === 'technician' ? (userWorkDepts_(currentLoggedInName)[0] || INFRA_DEPT_NAME) : '');
 }
 function wrRange_(type, iso) {
     const d = parseToDate(iso) || new Date();
@@ -28114,6 +28174,8 @@ if (viewId === 'tech-imihigo') renderImihigo();
                     if (md && !md.value) md.value = new Date().toISOString().split('T')[0];
                 } else if (typeof renderMonitoringHistory === 'function') renderMonitoringHistory();
                 if (typeof populateMonitorDropdowns === 'function') populateMonitorDropdowns();
+ensureGenDailyDom_(); toggleGenDailyCard_();
+if (document.getElementById('monitorCategory')?.value === 'generator') renderGenDaily_();
                 if (typeof toggleMonitorChecklists === 'function') toggleMonitorChecklists();
             } else if (monBtns) monBtns.style.display = 'none';
 
@@ -29785,6 +29847,358 @@ document.getElementById('icOtherFrom')?.addEventListener('change', renderIcOther
 document.getElementById('icOtherTo')?.addEventListener('change', renderIcOtherDept);
 document.getElementById('icOtherDept')?.addEventListener('change', drawIcOtherDept_);
 document.getElementById('icOtherTech')?.addEventListener('change', drawIcOtherDept_);
+/* ============================================================
+   🌅 GENERATOR DAILY MONITORING
+   ============================================================ */
+const GEN_DAILY_TABLE = 'generatorDaily';
+let GD_ROWS = [], GD_RANGE = { from: '', to: '' };
+
+function gdCanAdd_() { return currentRole === 'technician' && isInfrastructureUser(); }
+function gdNum_(v) { const n = parseFloat(v); return (v === '' || v == null || isNaN(n)) ? null : n; }
+function gdId_(unit, date) { return 'gd_' + date + '_' + String(unit).replace(/[^A-Za-z0-9]+/g, '_'); }
+function gdAlarm_(r) { return !!r.alarmDisplay && normalizeText(r.alarmDisplay) !== 'NONE'; }
+function gdHrs_(r) { return (r.runHours == null || r.runHours === '') ? null : Number(r.runHours) + Number(r.runMins || 0) / 60; }
+function gdHrsTxt_(r) { return (r.runHours == null || r.runHours === '') ? '—' : fmtN_(r.runHours) + 'h' + String(Number(r.runMins || 0)).padStart(2, '0'); }
+function gdFmtH_(h) { if (h == null) return '-'; const t = Math.round(h * 60); return Math.floor(t / 60) + 'h' + String(t % 60).padStart(2, '0'); }
+function gdNotAuto_(r) { return normalizeText(r.autoMode) === 'NOT'; }
+function gdRange_(p) {
+    if (p === 'calyear') { const y = new Date().getFullYear(); return { from: y + '-01-01', to: y + '-12-31' }; }
+    const r = perfGetRange(p);
+    if (!r.start) return { from: '2026-07-03', to: toIsoDate_(new Date()) };
+    return { from: toIsoDate_(r.start), to: toIsoDate_(r.end) };
+}
+async function gdFetch_(from, to) {
+    const rows = await imFetchRange_(GEN_DAILY_TABLE, 'date', from, to);
+    return rows.sort((a, b) => (b.date + b.unit).localeCompare(a.date + a.unit));
+}
+function gdFiltered_() {
+    const u = document.getElementById('gdUnitFilter')?.value || 'all';
+    return GD_ROWS.filter(r => u === 'all' || normalizeText(r.unit) === normalizeText(u));
+}
+function gdStats_(rows) {
+    const g = {};
+    rows.forEach(r => {
+        const x = g[r.unit] || (g[r.unit] = { unit: r.unit, n: 0, lvlSum: 0, lvlN: 0, purch: 0, added: 0, auto: 0, notAuto: 0, alarms: 0, minBatt: null, hMin: null, hMax: null, lastH: null, lastD: '' });
+        x.n++;
+        if (r.dieselLevel != null) { x.lvlSum += Number(r.dieselLevel); x.lvlN++; }
+        x.purch += Number(r.purchasedLitres || 0);
+        x.added += Number(r.addedLitres || 0);
+        if (gdNotAuto_(r)) x.notAuto++; else x.auto++;
+        if (gdAlarm_(r)) x.alarms++;
+        if (r.batteryVoltage != null && (x.minBatt == null || Number(r.batteryVoltage) < x.minBatt)) x.minBatt = Number(r.batteryVoltage);
+        const h = gdHrs_(r);
+        if (h != null) {
+            if (x.hMin == null || h < x.hMin) x.hMin = h;
+            if (x.hMax == null || h > x.hMax) x.hMax = h;
+            if (String(r.date) >= x.lastD) { x.lastD = String(r.date); x.lastH = h; }
+        }
+    });
+    return Object.values(g).map(x => Object.assign(x, { hRun: x.hMin == null ? null : x.hMax - x.hMin }))
+        .sort((a, b) => String(a.unit).localeCompare(String(b.unit)));
+}
+
+function ensureGenDailyDom_() {
+    if (document.getElementById('genDailyCard')) return;
+    const sec = document.getElementById('equipmentMonitoringSection'); if (!sec) return;
+    const card = document.createElement('div');
+    card.id = 'genDailyCard'; card.className = 'card';
+    card.style.cssText = 'margin-bottom:24px;border:2px solid #b45309;';
+    card.innerHTML = `
+      <div class="card-header" style="background:#fff9ec;color:#b45309;"><span>🌅</span> Generator Daily Monitoring
+        <span id="gdCount" style="margin-left:auto;background:#b45309;color:#fff;padding:3px 12px;border-radius:20px;font-size:.8rem;font-weight:700;">0</span></div>
+      <div class="card-body">
+        <p style="font-size:.88rem;color:#7a5300;margin-bottom:12px;">Daily check of every generator: diesel, AUTO mode, battery, alarms, water and oil. Records of all generators are combined here and in the PDF report.</p>
+        <div class="dash-toolbar">
+          <label for="gdPeriod">📅 Period:</label>
+          <select id="gdPeriod">
+            <option value="week">This week</option><option value="month" selected>This month</option>
+            <option value="quarter">This quarter</option><option value="year">This fiscal year (Jul–Jun)</option>
+            <option value="calyear">This calendar year</option><option value="all">All time</option>
+          </select>
+          <label for="gdUnitFilter">⚡ Generator:</label>
+          <select id="gdUnitFilter"><option value="all">All generators</option></select>
+          <button class="btn-secondary" id="gdRefreshBtn" style="padding:8px 18px;font-size:.85rem;">🔄 Refresh</button>
+          <button class="btn-primary" id="gdAddBtn" style="display:none;padding:8px 18px;font-size:.85rem;background:#b45309;">🌅 Daily monitoring</button>
+          <button class="btn-pdf" id="gdPdfBtn" style="padding:8px 18px;font-size:.85rem;margin-left:auto;">📄 Download report (PDF)</button>
+        </div>
+        <div class="kpi-strip" id="gdKpi"></div>
+        <div id="gdList"></div>
+      </div>`;
+    sec.prepend(card);
+
+    document.getElementById('gdPeriod').onchange = renderGenDaily_;
+    document.getElementById('gdUnitFilter').onchange = drawGenDaily_;
+    document.getElementById('gdRefreshBtn').onclick = renderGenDaily_;
+    document.getElementById('gdAddBtn').onclick = openGenDailyModal_;
+    document.getElementById('gdPdfBtn').onclick = async function () {
+        const o = this.innerHTML; this.disabled = true; this.innerHTML = '⏳ …';
+        try { await genDailyPdf_(); } catch (e) { showStatus('⚠️ ' + e.message, false); }
+        this.disabled = false; this.innerHTML = o;
+    };
+}
+function toggleGenDailyCard_() {
+    const isGen = document.getElementById('monitorCategory')?.value === 'generator';
+    const c = document.getElementById('genDailyCard');
+    if (c) c.style.display = isGen ? '' : 'none';
+    const wh = document.getElementById('weeklyHeading');
+    if (wh) wh.style.display = isGen ? 'block' : 'none';
+}
+document.getElementById('monitorCategory')?.addEventListener('change', () => {
+    ensureGenDailyDom_(); toggleGenDailyCard_();
+    if (document.getElementById('monitorCategory').value === 'generator') renderGenDaily_();
+});
+
+async function renderGenDaily_() {
+    ensureGenDailyDom_();
+    const list = document.getElementById('gdList'); if (!list) return;
+    document.getElementById('gdAddBtn').style.display = gdCanAdd_() ? '' : 'none';
+    renderSkeletons(list, 3, 'row');
+    try {
+        GD_RANGE = gdRange_(document.getElementById('gdPeriod').value);
+        GD_ROWS = await gdFetch_(GD_RANGE.from, GD_RANGE.to);
+        const sel = document.getElementById('gdUnitFilter'), keep = sel.value;
+        const names = new Set(await generatorNames_().catch(() => []));
+        GD_ROWS.forEach(r => names.add(r.unit));
+        sel.innerHTML = '<option value="all">All generators</option>' +
+            Array.from(names).filter(Boolean).sort().map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+        sel.value = Array.from(sel.options).some(o => o.value === keep) ? keep : 'all';
+        drawGenDaily_();
+    } catch (e) {
+        list.innerHTML = '<div class="info-error">⚠️ ' + escapeHtml(e.message) + '<br>Did you run the SQL for the "generatorDaily" table?</div>';
+    }
+}
+function drawGenDaily_() {
+    const rows = gdFiltered_();
+    document.getElementById('gdCount').textContent = rows.length;
+    const st = gdStats_(rows), tot = k => st.reduce((s, x) => s + x[k], 0);
+    document.getElementById('gdKpi').innerHTML =
+        imKpi_('RECORDS', rows.length, 'kpi-blue') + imKpi_('GENERATORS', st.length, 'kpi-purple') +
+        imKpi_('IN AUTO MODE', tot('auto'), 'good') + imKpi_('NOT IN AUTO', tot('notAuto'), tot('notAuto') ? 'bad' : 'good') +
+        imKpi_('ALARMS', tot('alarms'), tot('alarms') ? 'bad' : 'good') +
+        imKpi_('DIESEL BOUGHT (L)', fmtN_(tot('purch')), 'warn') + imKpi_('DIESEL ADDED (L)', fmtN_(tot('added')), 'warn') +
+        imKpi_('HOURS RUN (period)', fmtN_(Math.round(st.reduce((a, x) => a + (x.hRun || 0), 0) * 10) / 10), 'kpi-blue');
+    document.getElementById('gdList').innerHTML = imTable_(
+        ['Date', 'Generator', 'Diesel %', 'Bought (L)', 'Added (L)', 'Level before → after', 'AUTO', 'Battery (V)', 'Alarm', 'Water', 'Oil', 'Run hours', 'Technician'],
+        rows.map(r => [
+            formatDateOnly(r.date), '<strong>' + escapeHtml(r.unit) + '</strong>',
+            r.dieselLevel != null ? r.dieselLevel + '%' : '—', fmtN_(r.purchasedLitres), fmtN_(r.addedLitres),
+            (Number(r.addedLitres) > 0 && r.levelBefore != null) ? r.levelBefore + '% → ' + r.levelAfter + '%' : '—',
+            gdNotAuto_(r) ? '<span class="status-badge not-working">NOT</span>' : '<span class="status-badge working">Yes</span>',
+            r.batteryVoltage != null ? r.batteryVoltage : '—',
+            gdAlarm_(r) ? '<span style="color:#b33a3a;font-weight:700;">' + escapeHtml(r.alarmDisplay) + '</span>' : 'None',
+            escapeHtml(r.waterLevel || '—'), escapeHtml(r.oilLevel || '—'), gdHrsTxt_(r), escapeHtml(r.technician || '—')
+        ]), '📭 No daily monitoring records in this period.');
+}
+
+/* ---------- Entry form (one block per generator) ---------- */
+function gdBlockHtml_(unit, r) {
+    r = r || {};
+    const sl = (a, b) => (a === b ? ' selected' : '');
+    const alarmOn = r.alarmDisplay && gdAlarm_(r);
+    const alarmTxt = alarmOn ? String(r.alarmDisplay).replace(/^ALARM:\s*/i, '') : '';
+    const v = x => (x != null ? escapeHtml(String(x)) : '');
+    return `<div class="gd-block" data-unit="${escapeHtml(unit)}" style="border:1.5px solid #cfdfeb;border-radius:16px;padding:14px;margin-bottom:14px;background:#fbfdff;">
+      <div style="font-weight:800;color:#b45309;margin-bottom:10px;">⚡ ${escapeHtml(unit)}
+        ${r.unit ? '<span style="font-size:.74rem;color:#1b6b3f;margin-left:8px;">✅ already recorded today — you are editing it</span>' : ''}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;">
+        <div class="field-group"><label>Diesel level (%) *</label><input type="number" class="gd-level" min="0" max="100" value="${v(r.dieselLevel)}"></div>
+        <div class="field-group"><label>Running hours on meter *</label>
+          <div style="display:flex;gap:6px;align-items:center;"><input type="number" class="gd-hrs" min="0" step="1" placeholder="e.g. 684" value="${v(r.runHours)}"><span>h</span><input type="number" class="gd-mins" min="0" max="59" step="1" placeholder="Min" value="${v(r.runMins)}"><span>min</span></div></div>
+        <div class="field-group"><label>Purchased diesel (L)</label><input type="number" class="gd-purch" min="0" step="any" value="${v(r.purchasedLitres)}"></div>
+        <div class="field-group"><label>Added diesel (L)</label><input type="number" class="gd-added" min="0" step="any" value="${v(r.addedLitres)}"></div>
+        <div class="field-group"><label>Level BEFORE adding (%)</label><input type="number" class="gd-from" min="0" max="100" value="${v(r.levelBefore)}"></div>
+        <div class="field-group"><label>Level AFTER adding (%)</label><input type="number" class="gd-to" min="0" max="100" value="${v(r.levelAfter)}"></div>
+        <div class="field-group"><label>Generator in AUTO mode *</label><select class="gd-auto"><option value="">—</option><option value="Yes"${sl('Yes', r.autoMode)}>✅ Yes</option><option value="NOT"${sl('NOT', r.autoMode)}>⛔ NOT</option></select></div>
+        <div class="field-group"><label>Battery voltage (V) *</label><input type="number" class="gd-batt" step="any" value="${v(r.batteryVoltage)}"></div>
+        <div class="field-group"><label>Alarm on display *</label><select class="gd-alarm"><option value="">—</option><option value="no"${r.unit && !alarmOn ? ' selected' : ''}>No alarm</option><option value="yes"${alarmOn ? ' selected' : ''}>🚨 Alarm shown</option></select>
+          <input type="text" class="gd-alarmtxt" placeholder="Describe the alarm" value="${escapeHtml(alarmTxt)}" style="margin-top:6px;display:${alarmOn ? 'block' : 'none'};"></div>
+        <div class="field-group"><label>Water level *</label><select class="gd-water"><option value="">—</option><option${sl('MIN', r.waterLevel)}>MIN</option><option${sl('MEDIUM', r.waterLevel)}>MEDIUM</option><option${sl('MAX', r.waterLevel)}>MAX</option></select></div>
+        <div class="field-group"><label>Oil level *</label><select class="gd-oil"><option value="">—</option><option${sl('LOW', r.oilLevel)}>LOW</option><option${sl('MEDIUM', r.oilLevel)}>MEDIUM</option><option${sl('MAX', r.oilLevel)}>MAX</option></select></div>
+        <div class="field-group"><label>Remarks</label><input type="text" class="gd-rem" value="${escapeHtml(r.remarks || '')}"></div>
+      </div></div>`;
+}
+let GD_TODAY = {};   // today's records by generator (normalized name)
+
+function gdFillSelect_(pick) {
+    const sel = document.getElementById('gdGenSelect');
+    const names = window.__gdGens || [];
+    sel.innerHTML = '<option value="">— Choose a generator —</option>' + names.map(n =>
+        `<option value="${escapeHtml(n)}">${GD_TODAY[normalizeText(n)] ? '✅ ' : '⬜ '}${escapeHtml(n)}${GD_TODAY[normalizeText(n)] ? ' (recorded today)' : ''}</option>`).join('');
+    sel.value = pick || '';
+}
+function gdLoadBlock_() {
+    const unit = document.getElementById('gdGenSelect').value;
+    const body = document.getElementById('gdModalBody');
+    document.getElementById('gdModalErr').textContent = '';
+    body.innerHTML = unit ? gdBlockHtml_(unit, GD_TODAY[normalizeText(unit)])
+        : '<div style="text-align:center;padding:24px;color:#9cb9d0;font-style:italic;">Choose a generator above to start.</div>';
+}
+function gdProgress_() {
+    const names = window.__gdGens || [];
+    const done = names.filter(n => GD_TODAY[normalizeText(n)]).length;
+    document.getElementById('gdProgress').textContent = done + ' / ' + names.length + ' generators recorded today';
+}
+
+async function openGenDailyModal_() {
+    if (!gdCanAdd_()) { toast('Only Infrastructure technicians record daily monitoring.', 'warn'); return; }
+    if (!document.getElementById('genDailyModal')) {
+        document.body.insertAdjacentHTML('beforeend', `
+        <div class="modal-overlay" id="genDailyModal"><div class="modal-box" style="max-width:820px;">
+          <h2>🌅 Daily Generator Monitoring</h2><p id="gdModalSub"></p>
+          <div class="field-group"><label for="gdGenSelect">⚡ Generator *</label><select id="gdGenSelect"></select></div>
+          <div id="gdProgress" style="font-size:.85rem;font-weight:700;color:#1b6b3f;margin-bottom:10px;"></div>
+          <div id="gdModalBody" style="max-height:52vh;overflow-y:auto;padding-right:6px;"></div>
+          <div id="gdModalErr" style="color:#b33a3a;font-size:.85rem;min-height:18px;margin-top:8px;"></div>
+          <div class="modal-actions"><button class="btn-cancel" id="gdCancel">✅ Done / Close</button><button class="btn-go" id="gdSave" style="background:#1b6b3f;">💾 Save this generator</button></div>
+        </div></div>`);
+        document.getElementById('gdCancel').onclick = () => { document.getElementById('genDailyModal').classList.remove('show'); renderGenDaily_(); };
+        document.getElementById('gdSave').onclick = saveGenDaily_;
+        document.getElementById('gdGenSelect').onchange = gdLoadBlock_;
+        document.getElementById('gdModalBody').addEventListener('change', e => {
+            if (!e.target.classList.contains('gd-alarm')) return;
+            e.target.closest('.gd-block').querySelector('.gd-alarmtxt').style.display = e.target.value === 'yes' ? 'block' : 'none';
+        });
+    }
+    const today = toIsoDate_(new Date());
+    document.getElementById('gdModalSub').innerHTML = '📅 Date (automatic): <strong>' + escapeHtml(formatDateOnly(today)) +
+        '</strong> · Technician: <strong>' + escapeHtml(currentLoggedInName) + '</strong><br>Pick a generator, fill it, press <strong>Save</strong>, then pick the next one.';
+    document.getElementById('gdModalErr').textContent = '';
+    renderSkeletons(document.getElementById('gdModalBody'), 2, 'card');
+    document.getElementById('genDailyModal').classList.add('show');
+    try {
+        const [gens, ex] = await Promise.all([generatorNames_(), gdFetch_(today, today).catch(() => [])]);
+        window.__gdGens = gens;
+        GD_TODAY = {};
+        ex.forEach(r => { GD_TODAY[normalizeText(r.unit)] = r; });
+        gdFillSelect_('');
+        gdProgress_();
+        gdLoadBlock_();
+    } catch (e) { document.getElementById('gdModalBody').innerHTML = '<div class="info-error">⚠️ ' + escapeHtml(e.message) + '</div>'; }
+}
+
+async function saveGenDaily_() {
+    const err = document.getElementById('gdModalErr'), btn = document.getElementById('gdSave');
+    err.textContent = '';
+    const b = document.querySelector('#gdModalBody .gd-block');
+    if (!b) { err.textContent = '⚠️ Choose a generator first.'; return; }
+    const unit = b.dataset.unit, q = c => b.querySelector(c), today = toIsoDate_(new Date());
+    const v = {
+        level: gdNum_(q('.gd-level').value), purch: gdNum_(q('.gd-purch').value), added: gdNum_(q('.gd-added').value),
+        from: gdNum_(q('.gd-from').value), to: gdNum_(q('.gd-to').value), auto: q('.gd-auto').value,
+        batt: gdNum_(q('.gd-batt').value), alarm: q('.gd-alarm').value, alarmTxt: q('.gd-alarmtxt').value.trim(),
+        water: q('.gd-water').value, oil: q('.gd-oil').value, rem: q('.gd-rem').value.trim(),
+        hrs: gdNum_(q('.gd-hrs').value), mins: gdNum_(q('.gd-mins').value)
+    };
+    const miss = [];
+    if (v.level == null) miss.push('diesel level'); if (!v.auto) miss.push('AUTO mode');
+    if (v.batt == null) miss.push('battery voltage'); if (!v.alarm) miss.push('alarm display');
+    if (!v.water) miss.push('water level'); if (!v.oil) miss.push('oil level');
+    if (v.hrs == null) miss.push('running hours');
+    if (miss.length) { err.textContent = '⚠️ Missing: ' + miss.join(', '); return; }
+    if (v.hrs < 0 || (v.mins != null && (v.mins < 0 || v.mins > 59))) { err.textContent = '⚠️ Running hours must be ≥ 0 and minutes between 0 and 59.'; return; }
+    if ([v.level, v.from, v.to].some(x => x != null && (x < 0 || x > 100))) { err.textContent = '⚠️ Percentages must be between 0 and 100.'; return; }
+    if ((v.added || 0) > 0) {
+        if (v.from == null || v.to == null) { err.textContent = '⚠️ Added diesel needs the level BEFORE and AFTER (%).'; return; }
+        if (v.to < v.from) { err.textContent = '⚠️ Level after adding cannot be lower than before.'; return; }
+    }
+    const r = {
+        id: gdId_(unit, today), unit, date: today, technician: currentLoggedInName, dept: INFRA_DEPT_NAME,
+        dieselLevel: v.level, runHours: v.hrs, runMins: v.mins || 0, purchasedLitres: v.purch || 0, addedLitres: v.added || 0,
+        levelBefore: (v.added || 0) > 0 ? v.from : null, levelAfter: (v.added || 0) > 0 ? v.to : null,
+        autoMode: v.auto, batteryVoltage: v.batt,
+        alarmDisplay: v.alarm === 'yes' ? 'ALARM: ' + (v.alarmTxt || '(not described)') : 'None',
+        waterLevel: v.water, oilLevel: v.oil, remarks: v.rem, timestamp: new Date().toISOString()
+    };
+    const orig = btn.innerHTML; btn.disabled = true; btn.innerHTML = '⏳ Saving…';
+    try {
+        await window.FB.setDoc(window.FB.doc(window.FB.db, GEN_DAILY_TABLE, r.id), r);
+        GD_TODAY[normalizeText(unit)] = r;
+
+        if (gdNotAuto_(r) || gdAlarm_(r) || r.dieselLevel < 25) {
+            const txt = [gdNotAuto_(r) ? 'NOT in AUTO' : '', gdAlarm_(r) ? r.alarmDisplay : '', r.dieselLevel < 25 ? 'diesel ' + r.dieselLevel + '%' : ''].filter(Boolean).join(', ');
+            const ics = await findDeptIncharges_(INFRA_DEPT_NAME, currentLoggedInName).catch(() => []);
+            for (const n of Array.from(new Set(ics.concat([INFRA_MANAGER_NAME])))) {
+                await createNotification({ recipient: n, type: 'gen_daily', title: '⚠️ Generator daily check — ' + unit,
+                    message: currentLoggedInName + ' — ' + txt, relatedDept: INFRA_DEPT_NAME });
+            }
+        }
+        showStatus('✅ ' + unit + ' saved. Choose the next generator.', true);
+        // jump to the next generator not yet recorded today
+        const next = (window.__gdGens || []).find(n => !GD_TODAY[normalizeText(n)]) || '';
+        gdFillSelect_(next);
+        gdProgress_();
+        gdLoadBlock_();
+        if (!next) err.innerHTML = '<span style="color:#1b6b3f;">🎉 All generators are recorded for today. Press "Done / Close".</span>';
+        renderGenDaily_();   // refresh the list/KPIs behind the modal
+    } catch (e) {
+        err.textContent = '⚠️ ' + e.message + ' (did you run the SQL for the "generatorDaily" table?)';
+    }
+    btn.disabled = false; btn.innerHTML = orig;
+}
+
+/* ---------- PDF report ---------- */
+async function genDailyPdf_() {
+    const rows = gdFiltered_().slice().sort((a, b) => (a.date + a.unit).localeCompare(b.date + b.unit));
+    if (!rows.length) { showStatus('📭 No daily monitoring records in this period.', false); return; }
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const m = 14, pW = 297, pH = 210, cW = pW - m * 2;
+    const s = x => pdfSanitize(x == null ? '' : String(x)) || '-';
+    const pSel = document.getElementById('gdPeriod'), uSel = document.getElementById('gdUnitFilter');
+    let y = drawChubHeader(doc, {
+        title: 'GENERATOR DAILY MONITORING REPORT',
+        subtitle: pdfText(pSel.options[pSel.selectedIndex].text) + '   |   ' + formatDateOnly(GD_RANGE.from) + ' to ' + formatDateOnly(GD_RANGE.to) +
+            '   |   ' + (uSel.value === 'all' ? 'All generators' : s(uSel.value)) + '   |   ' + rows.length + ' record(s)',
+        ref: 'CHUB/GEN-DAILY/' + new Date().toISOString().slice(0, 10).replace(/-/g, ''), date: new Date().toLocaleDateString('en-GB')
+    });
+    const st = gdStats_(rows), tot = k => st.reduce((a, x) => a + x[k], 0);
+    const tiles = [
+        ['RECORDS', rows.length, [238, 246, 252], [11, 59, 92]], ['IN AUTO MODE', tot('auto'), [226, 240, 230], [27, 107, 63]],
+        ['NOT IN AUTO', tot('notAuto'), [255, 230, 230], [179, 58, 58]], ['ALARM DAYS', tot('alarms'), [255, 230, 230], [179, 58, 58]],
+        ['DIESEL BOUGHT (L)', fmtN_(tot('purch')), [255, 243, 205], [122, 83, 0]], ['DIESEL ADDED (L)', fmtN_(tot('added')), [255, 243, 205], [122, 83, 0]]
+    ];
+    const kW = (cW - 5 * 3) / 6;
+    tiles.forEach((k, i) => drawKpiTile(doc, m + i * (kW + 3), y, kW, 16, k[0], String(k[1]), null, k[2], k[3]));
+    y += 22;
+
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(180, 83, 9);
+    doc.text('1.  SUMMARY PER GENERATOR', m, y); y += 3;
+    doc.autoTable({
+        startY: y, margin: { left: m, right: m, top: 18 },
+        head: [['Generator', 'Days recorded', 'Avg diesel %', 'Diesel bought (L)', 'Diesel added (L)', 'In AUTO', 'NOT in AUTO', 'AUTO %', 'Alarm days', 'Lowest battery (V)', 'Latest run hours', 'Hours run in period']],
+        body: st.map(x => [s(x.unit), x.n, x.lvlN ? Math.round(x.lvlSum / x.lvlN) + '%' : '-', fmtN_(x.purch), fmtN_(x.added), x.auto, x.notAuto,
+            x.n ? Math.round(x.auto / x.n * 100) + '%' : '-', x.alarms, x.minBatt == null ? '-' : x.minBatt, gdFmtH_(x.lastH), gdFmtH_(x.hRun)]),
+        theme: 'striped', styles: { fontSize: 8, cellPadding: 1.6 }, headStyles: { fillColor: [180, 83, 9], textColor: 255 }
+    });
+    y = doc.lastAutoTable.finalY + 8;
+
+    if (y > pH - 45) { doc.addPage(); y = drawChubSlimHeader(doc, { title: 'GENERATOR DAILY MONITORING (cont.)', ref: 'CHUB/GEN-DAILY' }); }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(11, 59, 92);
+    doc.text('2.  COMBINED DAILY RECORDS', m, y); y += 3;
+    doc.autoTable({
+        startY: y, margin: { left: m, right: m, top: 18 },
+        head: [['Date', 'Generator', 'Diesel %', 'Bought (L)', 'Added (L)', 'Level before > after', 'AUTO', 'Battery (V)', 'Alarm', 'Water', 'Oil', 'Run hours', 'Technician']],
+        body: rows.map(r => [formatDateOnly(r.date), s(r.unit), r.dieselLevel != null ? r.dieselLevel + '%' : '-', fmtN_(r.purchasedLitres), fmtN_(r.addedLitres),
+            (Number(r.addedLitres) > 0 && r.levelBefore != null) ? r.levelBefore + '% > ' + r.levelAfter + '%' : '-',
+            gdNotAuto_(r) ? 'NOT' : 'Yes', r.batteryVoltage != null ? r.batteryVoltage : '-', s(r.alarmDisplay || 'None'), s(r.waterLevel), s(r.oilLevel), s(gdHrsTxt_(r)), s(r.technician)]),
+        theme: 'striped', styles: { fontSize: 7.2, cellPadding: 1.4, overflow: 'linebreak' }, headStyles: { fillColor: [30, 74, 109], textColor: 255 },
+        didDrawPage: d => { if (d.pageNumber > 1) drawChubSlimHeader(doc, { title: 'GENERATOR DAILY MONITORING (cont.)', ref: 'CHUB/GEN-DAILY' }); },
+        didParseCell: d => {
+            if (d.section !== 'body') return;
+            if (d.column.index === 6 && d.cell.raw === 'NOT') { d.cell.styles.textColor = [179, 58, 58]; d.cell.styles.fontStyle = 'bold'; }
+            if (d.column.index === 8 && String(d.cell.raw).toUpperCase().indexOf('ALARM') === 0) { d.cell.styles.textColor = [179, 58, 58]; d.cell.styles.fontStyle = 'bold'; }
+        }
+    });
+    y = doc.lastAutoTable.finalY + 8;
+    if (y + 24 > pH - 20) { doc.addPage(); y = drawChubSlimHeader(doc, { title: 'GENERATOR DAILY MONITORING (cont.)', ref: 'CHUB/GEN-DAILY' }); }
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(31, 60, 84);
+    doc.text('Prepared by: ' + s(currentLoggedInName) + '   |   ' + new Date().toLocaleString('en-GB'), m, y + 4);
+    try { const sg = await getDisposalSignerSig(currentLoggedInName); if (sg && sg.url) doc.addImage(sg.url, getImageFormat(sg.url), m, y + 6, 40, 14); } catch (e) { }
+    const tp = doc.internal.getNumberOfPages();
+    for (let p = 1; p <= tp; p++) { doc.setPage(p); drawChubFooter(doc, p, tp); }
+    doc.save('CHUB_Generator_Daily_Monitoring_' + GD_RANGE.from + '_to_' + GD_RANGE.to + '.pdf');
+    showStatus('📄 Daily monitoring report downloaded.', true);
+}
 document.getElementById('icOtherPdf')?.addEventListener('click', async function () {
     const o = this.innerHTML; this.disabled = true; this.innerHTML = '⏳ …';
     try { await icoPdf_(); } catch (e) { showStatus('⚠️ ' + e.message, false); }
