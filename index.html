@@ -4190,6 +4190,11 @@ body[class*="theme-"] .notif-bell:hover{ border-color:var(--t2); background:var(
 @media print{
   #qrPrintArea .qr-sticker-grid{grid-template-columns:repeat(3,1fr)!important;gap:8px!important;padding:0!important}
   #qrPrintArea .qr-sticker{break-inside:avoid;page-break-inside:avoid;padding:6px!important}
+  #qrPrintArea .qr-canvas-wrap img,
+#qrPrintArea .qr-canvas-wrap canvas{width:48mm!important;height:48mm!important}
+#qrPrintArea .sticker-tag{font-size:.95rem!important}
+#qrPrintArea .sticker-loc,#qrPrintArea .sticker-brand{font-size:.8rem!important}
+#qrPrintArea .sticker-hint{font-size:.72rem!important}
   #qrPrintArea *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #appFooter{display:none!important}
 }
@@ -13003,7 +13008,7 @@ if (otherCard) otherCard.style.display = isInfraIC ? 'block' : 'none';
                 c.appendChild(w);
                 const m = document.getElementById('qrModal');
                 m.classList.add('show');
-                m._stickerTitle = 'CHUB Refrigerator QR Stickers — ' + REF_INVENTORY.length + ' units';
+                m._stickerTitle = 'CHUB Maint_fleet QR Stickers — ' + REF_INVENTORY.length + ' units';
                 m._stickerMode = 'all';
                 m._stickerRefs = REF_INVENTORY.slice();
             });
@@ -13042,10 +13047,10 @@ if (otherCard) otherCard.style.display = isInfraIC ? 'block' : 'none';
                 if (mode === 'single') {
                     const g = document.createElement('div');
                     g.className = 'qr-sticker-grid';
-                    g.appendChild(buildStickerHtml(refs[0], 180));
+                    g.appendChild(buildStickerHtml(refs[0], 260));
                     area.appendChild(g);
                 } else {
-                    area.appendChild(buildSortedStickerSheet_(refs, 125));
+                    area.appendChild(buildSortedStickerSheet_(refs, 240));
                 }
                 area.style.display = 'block';
                 setTimeout(() => {
@@ -27756,7 +27761,10 @@ document.getElementById('technicianSection')?.addEventListener('change', e => {
         /* ============================================================
            SIDEBAR NAVIGATION ENGINE
            ============================================================ */
-        const MON_ITEM = { view: 'tech-monitoring', icon: '📊', label: 'Equipment Monitoring' };
+       const MON_ITEM = { view: '__mon', icon: '📊', label: 'Equipment Monitoring', sub: [
+    { view: 'gen-daily',       icon: '🌅', label: 'Generator Daily Monitoring' },
+    { view: 'tech-monitoring', icon: '📊', label: 'Equipment Monitoring & Weekly Log' }
+]};
 
        function canSeeIcTasks() {
     return (currentRole === 'incharge' || currentRole === 'head_biomedical') && (isInfrastructureUser() || isBiomedicalUser());
@@ -27991,6 +27999,8 @@ document.getElementById('technicianSection')?.addEventListener('change', e => {
             ]);
 
             wrapStandalone('equipmentMonitoringSection', 'tech-monitoring');
+            ensureGenDailyDom_();
+wrapStandalone('genDailyCard', 'gen-daily');
             const monSec = document.getElementById('equipmentMonitoringSection');
             if (monSec && monSec.style.display === 'none') monSec.style.display = '';
 
@@ -28061,6 +28071,12 @@ wrapStandalone('imihigoCard', 'tech-imihigo');
             groups.forEach(g => {
                 html += `<span class="sidebar-section-label">${escapeHtml(g.group)}</span>`;
                 g.items.forEach(item => {
+                    if (item.sub) {
+    html += `<button class="sidebar-item" data-view="__submenu" data-sub-toggle="${item.view}" type="button"><span class="si-icon">${item.icon}</span><span class="si-label">${escapeHtml(item.label)} ▾</span></button>
+    <div data-sub-for="${item.view}" style="display:none;padding-left:10px;">` +
+    item.sub.map(s => `<button class="sidebar-item" data-view="${s.view}" type="button"><span class="si-icon">${s.icon}</span><span class="si-label">${escapeHtml(s.label)}</span></button>`).join('') + `</div>`;
+    return;
+}
                    html += `<button class="sidebar-item" data-view="${item.view}" type="button">
     <span class="si-icon">${item.icon}</span>
     <span class="si-label">${escapeHtml(item.label)}</span>
@@ -28077,6 +28093,11 @@ wrapStandalone('imihigoCard', 'tech-imihigo');
             menu.querySelectorAll('.sidebar-item').forEach(btn => {
                 btn.addEventListener('click', () => {
                     const target = btn.getAttribute('data-view');
+                    if (target === '__submenu') {
+    const d = menu.querySelector('[data-sub-for="' + btn.getAttribute('data-sub-toggle') + '"]');
+    if (d) d.style.display = d.style.display === 'none' ? 'block' : 'none';
+    return;
+}
                     if (target === '__logout') { document.getElementById('logoutBtn')?.click(); return; }
                     const settingsMap = { __security: 'twoFactorBtn', __signature: 'signatureBtn', __changepin: 'changePinBtn' };
                     if (settingsMap[target]) {
@@ -28090,7 +28111,7 @@ wrapStandalone('imihigoCard', 'tech-imihigo');
             });
             document.getElementById('sidebarToggle')?.classList.add('show');
 
-            const allowed = groups.flatMap(g => g.items.map(i => i.view));
+            const allowed = groups.flatMap(g => g.items.flatMap(i => i.sub ? i.sub.map(s => s.view) : [i.view]));
             const defaults = {
                 technician: 'tech-pm', incharge: 'ic-approvals', supervisor: 'sup-analytics', duty_coordinator: 'dc-curative',
                 head_biomedical: 'ic-approvals', assetsmanager: 'am-disposals', infra_manager: 'im-dashboard'
@@ -28157,6 +28178,7 @@ if (viewId === 'req-main') renderRequests();
 if (viewId === 'req-store') renderStore();
 if (viewId === 'req-cards') renderFuelCards();
 if (viewId === 'tech-imihigo') renderImihigo();
+if (viewId === 'gen-daily') renderGenDaily_();
             if (viewId === 'sup-user-activity' && typeof renderUserActivityDashboard === 'function') {
                 renderUserActivityDashboard();
             }
@@ -28174,14 +28196,16 @@ if (viewId === 'tech-imihigo') renderImihigo();
                     if (md && !md.value) md.value = new Date().toISOString().split('T')[0];
                 } else if (typeof renderMonitoringHistory === 'function') renderMonitoringHistory();
                 if (typeof populateMonitorDropdowns === 'function') populateMonitorDropdowns();
-ensureGenDailyDom_(); toggleGenDailyCard_();
-if (document.getElementById('monitorCategory')?.value === 'generator') renderGenDaily_();
+
                 if (typeof toggleMonitorChecklists === 'function') toggleMonitorChecklists();
             } else if (monBtns) monBtns.style.display = 'none';
 
             document.querySelectorAll('#sidebarMenu .sidebar-item').forEach(el => {
                 el.classList.toggle('active', el.getAttribute('data-view') === viewId);
             });
+            document.querySelectorAll('#sidebarMenu [data-sub-for]').forEach(d => {
+    if (d.querySelector('.sidebar-item.active')) d.style.display = 'block';
+});
             document.getElementById('mainSidebar')?.classList.remove('open');
             document.getElementById('sidebarOverlay')?.classList.remove('show');
             try { sessionStorage.setItem('chub_last_view_' + currentRole, viewId); } catch (e) {}
@@ -29852,6 +29876,7 @@ document.getElementById('icOtherTech')?.addEventListener('change', drawIcOtherDe
    ============================================================ */
 const GEN_DAILY_TABLE = 'generatorDaily';
 let GD_ROWS = [], GD_RANGE = { from: '', to: '' };
+let GD_WEEK_OFFSET = 0;
 
 function gdCanAdd_() { return currentRole === 'technician' && isInfrastructureUser(); }
 function gdNum_(v) { const n = parseFloat(v); return (v === '' || v == null || isNaN(n)) ? null : n; }
@@ -29862,6 +29887,13 @@ function gdHrsTxt_(r) { return (r.runHours == null || r.runHours === '') ? '—'
 function gdFmtH_(h) { if (h == null) return '-'; const t = Math.round(h * 60); return Math.floor(t / 60) + 'h' + String(t % 60).padStart(2, '0'); }
 function gdNotAuto_(r) { return normalizeText(r.autoMode) === 'NOT'; }
 function gdRange_(p) {
+    if (p === 'week') {
+    const t = new Date(); t.setHours(0, 0, 0, 0);
+    const back = (t.getDay() + 1) % 7;               // Saturday = 0 … Friday = 6
+    const s = new Date(t); s.setDate(t.getDate() - back + GD_WEEK_OFFSET * 7);
+    const e = new Date(s); e.setDate(s.getDate() + 6);
+    return { from: toIsoDate_(s), to: toIsoDate_(e) };
+}
     if (p === 'calyear') { const y = new Date().getFullYear(); return { from: y + '-01-01', to: y + '-12-31' }; }
     const r = perfGetRange(p);
     if (!r.start) return { from: '2026-07-03', to: toIsoDate_(new Date()) };
@@ -29899,7 +29931,7 @@ function gdStats_(rows) {
 
 function ensureGenDailyDom_() {
     if (document.getElementById('genDailyCard')) return;
-    const sec = document.getElementById('equipmentMonitoringSection'); if (!sec) return;
+    const sec = document.querySelector('.app-main'); if (!sec) return;
     const card = document.createElement('div');
     card.id = 'genDailyCard'; card.className = 'card';
     card.style.cssText = 'margin-bottom:24px;border:2px solid #b45309;';
@@ -29911,11 +29943,16 @@ function ensureGenDailyDom_() {
         <div class="dash-toolbar">
           <label for="gdPeriod">📅 Period:</label>
           <select id="gdPeriod">
-            <option value="week">This week</option><option value="month" selected>This month</option>
+            <option value="week" selected>Week (Sat–Fri)</option><option value="month">This month</option>
             <option value="quarter">This quarter</option><option value="year">This fiscal year (Jul–Jun)</option>
             <option value="calyear">This calendar year</option><option value="all">All time</option>
           </select>
-          <label for="gdUnitFilter">⚡ Generator:</label>
+          <span id="gdWeekNav" style="display:inline-flex;align-items:center;gap:6px;">
+  <button class="btn-secondary" id="gdPrevWeek" style="padding:6px 12px;">◀</button>
+  <strong id="gdWeekLbl" style="font-size:.82rem;"></strong>
+  <button class="btn-secondary" id="gdNextWeek" style="padding:6px 12px;">▶</button>
+</span>
+<label for="gdUnitFilter">⚡ Generator:</label>
           <select id="gdUnitFilter"><option value="all">All generators</option></select>
           <button class="btn-secondary" id="gdRefreshBtn" style="padding:8px 18px;font-size:.85rem;">🔄 Refresh</button>
           <button class="btn-primary" id="gdAddBtn" style="display:none;padding:8px 18px;font-size:.85rem;background:#b45309;">🌅 Daily monitoring</button>
@@ -29924,9 +29961,11 @@ function ensureGenDailyDom_() {
         <div class="kpi-strip" id="gdKpi"></div>
         <div id="gdList"></div>
       </div>`;
-    sec.prepend(card);
+    sec.appendChild(card);
 
     document.getElementById('gdPeriod').onchange = renderGenDaily_;
+    document.getElementById('gdPrevWeek').onclick = () => { GD_WEEK_OFFSET--; renderGenDaily_(); };
+document.getElementById('gdNextWeek').onclick = () => { if (GD_WEEK_OFFSET < 0) GD_WEEK_OFFSET++; renderGenDaily_(); };
     document.getElementById('gdUnitFilter').onchange = drawGenDaily_;
     document.getElementById('gdRefreshBtn').onclick = renderGenDaily_;
     document.getElementById('gdAddBtn').onclick = openGenDailyModal_;
@@ -29936,17 +29975,8 @@ function ensureGenDailyDom_() {
         this.disabled = false; this.innerHTML = o;
     };
 }
-function toggleGenDailyCard_() {
-    const isGen = document.getElementById('monitorCategory')?.value === 'generator';
-    const c = document.getElementById('genDailyCard');
-    if (c) c.style.display = isGen ? '' : 'none';
-    const wh = document.getElementById('weeklyHeading');
-    if (wh) wh.style.display = isGen ? 'block' : 'none';
-}
-document.getElementById('monitorCategory')?.addEventListener('change', () => {
-    ensureGenDailyDom_(); toggleGenDailyCard_();
-    if (document.getElementById('monitorCategory').value === 'generator') renderGenDaily_();
-});
+function toggleGenDailyCard_() { const wh = document.getElementById('weeklyHeading'); if (wh) wh.style.display = 'none'; }
+document.getElementById('monitorCategory')?.addEventListener('change', toggleGenDailyCard_);
 
 async function renderGenDaily_() {
     ensureGenDailyDom_();
@@ -29955,6 +29985,8 @@ async function renderGenDaily_() {
     renderSkeletons(list, 3, 'row');
     try {
         GD_RANGE = gdRange_(document.getElementById('gdPeriod').value);
+        document.getElementById('gdWeekNav').style.display = document.getElementById('gdPeriod').value === 'week' ? 'inline-flex' : 'none';
+document.getElementById('gdWeekLbl').textContent = formatDateOnly(GD_RANGE.from) + ' → ' + formatDateOnly(GD_RANGE.to);
         GD_ROWS = await gdFetch_(GD_RANGE.from, GD_RANGE.to);
         const sel = document.getElementById('gdUnitFilter'), keep = sel.value;
         const names = new Set(await generatorNames_().catch(() => []));
@@ -29978,10 +30010,11 @@ function drawGenDaily_() {
         imKpi_('DIESEL BOUGHT (L)', fmtN_(tot('purch')), 'warn') + imKpi_('DIESEL ADDED (L)', fmtN_(tot('added')), 'warn') +
         imKpi_('HOURS RUN (period)', fmtN_(Math.round(st.reduce((a, x) => a + (x.hRun || 0), 0) * 10) / 10), 'kpi-blue');
     document.getElementById('gdList').innerHTML = imTable_(
-        ['Date', 'Generator', 'Diesel %', 'Bought (L)', 'Added (L)', 'Level before → after', 'AUTO', 'Battery (V)', 'Alarm', 'Water', 'Oil', 'Run hours', 'Technician'],
+        ['Date', 'Generator', 'Diesel %', 'Bought (L)', 'Added (L)', 'Reserved (L)', 'Level before → after', 'AUTO', 'Battery (V)', 'Alarm', 'Water', 'Oil', 'Run hours', 'Technician'],
         rows.map(r => [
             formatDateOnly(r.date), '<strong>' + escapeHtml(r.unit) + '</strong>',
             r.dieselLevel != null ? r.dieselLevel + '%' : '—', fmtN_(r.purchasedLitres), fmtN_(r.addedLitres),
+r.reservedLitres != null ? fmtN_(r.reservedLitres) : '—',
             (Number(r.addedLitres) > 0 && r.levelBefore != null) ? r.levelBefore + '% → ' + r.levelAfter + '%' : '—',
             gdNotAuto_(r) ? '<span class="status-badge not-working">NOT</span>' : '<span class="status-badge working">Yes</span>',
             r.batteryVoltage != null ? r.batteryVoltage : '—',
@@ -30005,9 +30038,10 @@ function gdBlockHtml_(unit, r) {
         <div class="field-group"><label>Running hours on meter *</label>
           <div style="display:flex;gap:6px;align-items:center;"><input type="number" class="gd-hrs" min="0" step="1" placeholder="e.g. 684" value="${v(r.runHours)}"><span>h</span><input type="number" class="gd-mins" min="0" max="59" step="1" placeholder="Min" value="${v(r.runMins)}"><span>min</span></div></div>
         <div class="field-group"><label>Purchased diesel (L)</label><input type="number" class="gd-purch" min="0" step="any" value="${v(r.purchasedLitres)}"></div>
+        <div class="field-group"><label>Reserved diesel in drums (L)</label><input type="number" class="gd-reserved" min="0" step="any" value="${v(r.reservedLitres)}"></div>
         <div class="field-group"><label>Added diesel (L)</label><input type="number" class="gd-added" min="0" step="any" value="${v(r.addedLitres)}"></div>
-        <div class="field-group"><label>Level BEFORE adding (%)</label><input type="number" class="gd-from" min="0" max="100" value="${v(r.levelBefore)}"></div>
-        <div class="field-group"><label>Level AFTER adding (%)</label><input type="number" class="gd-to" min="0" max="100" value="${v(r.levelAfter)}"></div>
+       <div class="field-group gd-ba" style="display:${Number(r.addedLitres) > 0 ? 'block' : 'none'};"><label>Level BEFORE adding (%)</label><input type="number" class="gd-from" min="0" max="100" value="${v(r.levelBefore)}"></div>
+<div class="field-group gd-ba" style="display:${Number(r.addedLitres) > 0 ? 'block' : 'none'};"><label>Level AFTER adding (%)</label><input type="number" class="gd-to" min="0" max="100" value="${v(r.levelAfter)}"></div>
         <div class="field-group"><label>Generator in AUTO mode *</label><select class="gd-auto"><option value="">—</option><option value="Yes"${sl('Yes', r.autoMode)}>✅ Yes</option><option value="NOT"${sl('NOT', r.autoMode)}>⛔ NOT</option></select></div>
         <div class="field-group"><label>Battery voltage (V) *</label><input type="number" class="gd-batt" step="any" value="${v(r.batteryVoltage)}"></div>
         <div class="field-group"><label>Alarm on display *</label><select class="gd-alarm"><option value="">—</option><option value="no"${r.unit && !alarmOn ? ' selected' : ''}>No alarm</option><option value="yes"${alarmOn ? ' selected' : ''}>🚨 Alarm shown</option></select>
@@ -30054,6 +30088,14 @@ async function openGenDailyModal_() {
         document.getElementById('gdCancel').onclick = () => { document.getElementById('genDailyModal').classList.remove('show'); renderGenDaily_(); };
         document.getElementById('gdSave').onclick = saveGenDaily_;
         document.getElementById('gdGenSelect').onchange = gdLoadBlock_;
+        document.getElementById('gdModalBody').addEventListener('input', e => {
+    if (!e.target.classList.contains('gd-added')) return;
+    const show = (parseFloat(e.target.value) || 0) > 0;
+    e.target.closest('.gd-block').querySelectorAll('.gd-ba').forEach(x => {
+        x.style.display = show ? 'block' : 'none';
+        if (!show) x.querySelector('input').value = '';
+    });
+});
         document.getElementById('gdModalBody').addEventListener('change', e => {
             if (!e.target.classList.contains('gd-alarm')) return;
             e.target.closest('.gd-block').querySelector('.gd-alarmtxt').style.display = e.target.value === 'yes' ? 'block' : 'none';
@@ -30087,9 +30129,11 @@ async function saveGenDaily_() {
         from: gdNum_(q('.gd-from').value), to: gdNum_(q('.gd-to').value), auto: q('.gd-auto').value,
         batt: gdNum_(q('.gd-batt').value), alarm: q('.gd-alarm').value, alarmTxt: q('.gd-alarmtxt').value.trim(),
         water: q('.gd-water').value, oil: q('.gd-oil').value, rem: q('.gd-rem').value.trim(),
-        hrs: gdNum_(q('.gd-hrs').value), mins: gdNum_(q('.gd-mins').value)
+        hrs: gdNum_(q('.gd-hrs').value), mins: gdNum_(q('.gd-mins').value),
+reserved: gdNum_(q('.gd-reserved').value)
     };
-    const miss = [];
+    if (!((v.added || 0) > 0)) { v.from = null; v.to = null; }
+const miss = [];
     if (v.level == null) miss.push('diesel level'); if (!v.auto) miss.push('AUTO mode');
     if (v.batt == null) miss.push('battery voltage'); if (!v.alarm) miss.push('alarm display');
     if (!v.water) miss.push('water level'); if (!v.oil) miss.push('oil level');
@@ -30104,6 +30148,7 @@ async function saveGenDaily_() {
     const r = {
         id: gdId_(unit, today), unit, date: today, technician: currentLoggedInName, dept: INFRA_DEPT_NAME,
         dieselLevel: v.level, runHours: v.hrs, runMins: v.mins || 0, purchasedLitres: v.purch || 0, addedLitres: v.added || 0,
+reservedLitres: v.reserved,
         levelBefore: (v.added || 0) > 0 ? v.from : null, levelAfter: (v.added || 0) > 0 ? v.to : null,
         autoMode: v.auto, batteryVoltage: v.batt,
         alarmDisplay: v.alarm === 'yes' ? 'ALARM: ' + (v.alarmTxt || '(not described)') : 'None',
@@ -30177,16 +30222,17 @@ async function genDailyPdf_() {
     doc.text('2.  COMBINED DAILY RECORDS', m, y); y += 3;
     doc.autoTable({
         startY: y, margin: { left: m, right: m, top: 18 },
-        head: [['Date', 'Generator', 'Diesel %', 'Bought (L)', 'Added (L)', 'Level before > after', 'AUTO', 'Battery (V)', 'Alarm', 'Water', 'Oil', 'Run hours', 'Technician']],
+        head: [['Date', 'Generator', 'Diesel %', 'Bought (L)', 'Added (L)', 'Reserved (L)', 'Level before > after', 'AUTO', 'Battery (V)', 'Alarm', 'Water', 'Oil', 'Run hours', 'Technician']],
         body: rows.map(r => [formatDateOnly(r.date), s(r.unit), r.dieselLevel != null ? r.dieselLevel + '%' : '-', fmtN_(r.purchasedLitres), fmtN_(r.addedLitres),
+r.reservedLitres != null ? fmtN_(r.reservedLitres) : '-',
             (Number(r.addedLitres) > 0 && r.levelBefore != null) ? r.levelBefore + '% > ' + r.levelAfter + '%' : '-',
             gdNotAuto_(r) ? 'NOT' : 'Yes', r.batteryVoltage != null ? r.batteryVoltage : '-', s(r.alarmDisplay || 'None'), s(r.waterLevel), s(r.oilLevel), s(gdHrsTxt_(r)), s(r.technician)]),
         theme: 'striped', styles: { fontSize: 7.2, cellPadding: 1.4, overflow: 'linebreak' }, headStyles: { fillColor: [30, 74, 109], textColor: 255 },
         didDrawPage: d => { if (d.pageNumber > 1) drawChubSlimHeader(doc, { title: 'GENERATOR DAILY MONITORING (cont.)', ref: 'CHUB/GEN-DAILY' }); },
         didParseCell: d => {
             if (d.section !== 'body') return;
-            if (d.column.index === 6 && d.cell.raw === 'NOT') { d.cell.styles.textColor = [179, 58, 58]; d.cell.styles.fontStyle = 'bold'; }
-            if (d.column.index === 8 && String(d.cell.raw).toUpperCase().indexOf('ALARM') === 0) { d.cell.styles.textColor = [179, 58, 58]; d.cell.styles.fontStyle = 'bold'; }
+            if (d.column.index === 7 && d.cell.raw === 'NOT') { d.cell.styles.textColor = [179, 58, 58]; d.cell.styles.fontStyle = 'bold'; }
+            if (d.column.index === 9 && String(d.cell.raw).toUpperCase().indexOf('ALARM') === 0) { d.cell.styles.textColor = [179, 58, 58]; d.cell.styles.fontStyle = 'bold'; }
         }
     });
     y = doc.lastAutoTable.finalY + 8;
