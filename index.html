@@ -8013,6 +8013,7 @@ const AC_PM_INTERVAL_MONTHS = 6;
             const ASSETS_MANAGER_NAME = 'Assets Manager';
             const INFRA_MANAGER_NAME = 'MUNYANEZA Joseph';
             const INFRA_DEPT_NAME = 'Infrastructure';
+const ALL_DEPTS = '__ALL__';
             const BIOMEDICAL_MANAGER_NAME = 'KAMANAYO Emmanuel';
             const BIOMEDICAL_DEPT_NAME = 'Biomedical';
 
@@ -10582,8 +10583,8 @@ function populateIcInvDeptFilter_() {
     if (!isInfraInchargeMultiDept_()) { sel.style.display = 'none'; return; }
     sel.style.display = '';
     const keep = sel.value || currentInchargeDept;
-    sel.innerHTML = Object.keys(DEPARTMENTS)
-        .filter(d => normalizeText(d) !== normalizeText(BIOMEDICAL_DEPT_NAME)).sort()
+    sel.innerHTML = '<option value="' + ALL_DEPTS + '">🏢 All departments</option>' +
+        Object.keys(DEPARTMENTS).sort()
         .map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}${normalizeText(d) === normalizeText(currentInchargeDept) ? ' (mine)' : ''}</option>`).join('');
     sel.value = Array.from(sel.options).some(o => o.value === keep) ? keep : currentInchargeDept;
 }
@@ -13827,10 +13828,10 @@ return false;
                     tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#b33a3a;padding:14px;">No department set.</td></tr>';
                     return;
                 }
-                deptBadge.textContent = dept;
+                deptBadge.textContent = dept === ALL_DEPTS ? 'All departments' : dept;
                 const _titleEl = document.getElementById('invDeptTitle');
                 const _iconEl = document.getElementById('invDeptIcon');
-                if (_titleEl) _titleEl.textContent = dept + ' Equipment Inventory';
+                if (_titleEl) _titleEl.textContent = (dept === ALL_DEPTS ? 'All Departments' : dept) + ' Equipment Inventory';
                 if (_iconEl) {
                     if (normalizeText(dept) === 'INFRASTRUCTURE') _iconEl.textContent = '🏛️';
                     else if (normalizeText(dept) === 'LABORATORY') _iconEl.textContent = '🧪';
@@ -13839,7 +13840,8 @@ return false;
                 }
                 const allInv = await fetchAllInventory();
                 const records = await fetchAllLogs();
-                const mineAll = allInv.filter(a => normalizeText(a.dept) === normalizeText(dept) && equipVisibleToMe(a)
+                const _allDepts = _isInfraIC && dept === ALL_DEPTS;
+                const mineAll = allInv.filter(a => (_allDepts || normalizeText(a.dept) === normalizeText(dept)) && equipVisibleToMe(a)
                     && (!_isInfraIC || !equipIsBiomedical(a)));
                 const _isBioEq = a => (a.equipCategory || getCategoryForType(a.type)) === 'biomedical';
                 const _domBar = document.getElementById('inventoryDomainBar');
@@ -13877,7 +13879,7 @@ return false;
                     return `<tr>
             <td><strong>${escapeHtml(ref.tag)}</strong></td>
             <td>${escapeHtml(ref.equipName || '—')}</td>
-            <td>${escapeHtml(ref.loc)}</td>
+            <td>${escapeHtml(ref.loc)}${dept === ALL_DEPTS ? '<div style="font-size:.72rem;color:#5b7b96;">🏢 ' + escapeHtml(ref.dept) + '</div>' : ''}</td>
             <td>${escapeHtml((ref.brand || '') + ' ' + (ref.model || ''))}</td>
             <td>${wb}</td>
             <td>${escapeHtml(owner)}</td>
@@ -16640,8 +16642,10 @@ return true;
                             tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#b33a3a;padding:14px;">⚠️ No department assigned.</td></tr>';
                             return;
                         }
+                        const _excludeBio = isInfrastructureUser() && !isBiomedicalUser();
                         mine = allInv.filter(a =>
-                            normalizeText(a.dept) === normalizeText(dept) && equipVisibleToMe(a)
+                            (dept === ALL_DEPTS || normalizeText(a.dept) === normalizeText(dept)) && equipVisibleToMe(a)
+                            && (!_excludeBio || !equipIsBiomedical(a))
                         );
                     }
 
@@ -16743,7 +16747,7 @@ return true;
                         return `<tr>
                             <td>${wb} <strong>${escapeHtml(ref.equipName || '—')}</strong>${bioClassBadge_(ref)}</td>
                             <td>${escapeHtml(ref.tag)}</td>
-                            <td>${escapeHtml(ref.loc)}</td>
+                            <td>${escapeHtml(ref.loc)}${dept === ALL_DEPTS ? '<div style="font-size:.72rem;color:#5b7b96;">🏢 ' + escapeHtml(ref.dept) + '</div>' : ''}</td>
                             <td>${r.lastPm ? formatDateOnly(r.lastPm) : '—'}</td>
                             <td>${r.nextPm ? formatDateOnly(r.nextPm) : '—'}</td>
                             <td style="text-align:center;">${daysHtml}</td>
@@ -16803,7 +16807,7 @@ return true;
                     if (isInfrastructureUser() && (currentRole === 'incharge' || currentRole === 'supervisor')) {
                         const sel = document.getElementById('icPmDeptFilter');
                         if (sel && sel.style.display !== 'none' && sel.value) {
-                            deptLabel = sel.value;
+                            deptLabel = sel.value === ALL_DEPTS ? 'All departments' : sel.value;
                         }
                     }
                     let y = drawChubHeader(doc, {
@@ -16822,7 +16826,7 @@ return true;
                             return [
                                 pdfSanitize(r.ref.equipName || '—'),
                                 pdfSanitize(r.ref.tag || '—'),
-                                pdfSanitize(r.ref.loc || '—'),
+                                pdfSanitize(deptLabel === 'All departments' ? ((r.ref.dept || '—') + ' / ' + (r.ref.loc || '—')) : (r.ref.loc || '—')),
                                 r.lastPm ? formatDateOnly(r.lastPm) : '—',
                                 r.nextPm ? formatDateOnly(r.nextPm) : '—',
                                 r.daysLeft === null ? '—' : (r.daysLeft < 0 ? Math.abs(r.daysLeft) + 'd overdue' : r.daysLeft + 'd'),
@@ -22748,16 +22752,20 @@ document.getElementById('techRaiseCurativeBtn')?.addEventListener('click', () =>
                 btn.disabled = true; btn.innerHTML = '⏳ Generating…';
                 try {
                     const cat = document.getElementById('icInvCategory').value || 'all';
-                    const dept = currentRole === 'head_biomedical' ? BIOMEDICAL_DEPT_NAME
+                    const deptRaw = currentRole === 'head_biomedical' ? BIOMEDICAL_DEPT_NAME
                         : ((isInfraInchargeMultiDept_() && document.getElementById('icInvDeptFilter')?.value) || currentInchargeDept || inferDepartmentFromIncharge(currentLoggedInName));
-                    if (!dept) throw new Error('No department assigned to your account.');
+                    if (!deptRaw) throw new Error('No department assigned to your account.');
+                    const isAll = deptRaw === ALL_DEPTS;
+                    const dept = isAll ? 'All departments' : deptRaw;
+                    const exclBio = isInfraInchargeMultiDept_();
                     const [inv, logs] = await Promise.all([fetchAllInventory(), fetchAllLogs()]);
                     const now = new Date();
                     const rows = inv
-                        .filter(a => normalizeText(a.dept) === normalizeText(dept) && equipVisibleToMe(a))
+                        .filter(a => (isAll || normalizeText(a.dept) === normalizeText(dept)) && equipVisibleToMe(a))
+                        .filter(a => !exclBio || !equipIsBiomedical(a))
                         .filter(a => cat === 'all' || (a.equipCategory || getCategoryForType(a.type)) === cat)
                         .map(a => Object.assign({ ref: a, cat: a.equipCategory || getCategoryForType(a.type) }, computeRefStatus(a, logs, now)))
-                        .sort((a, b) => (a.cat + (a.ref.equipName || '')).localeCompare(b.cat + (b.ref.equipName || '')));
+                        .sort((a, b) => ((a.ref.dept || '') + a.cat + (a.ref.equipName || '')).localeCompare((b.ref.dept || '') + b.cat + (b.ref.equipName || '')));
                     if (!rows.length) { showStatus('📭 No equipment for this category.', false); return; }
 
                     const { jsPDF } = window.jspdf;
@@ -22805,7 +22813,7 @@ document.getElementById('techRaiseCurativeBtn')?.addEventListener('click', () =>
                             pdfSanitize(r.ref.equipName || '-'), pdfSanitize(r.ref.tag), IC_INV_CAT_LABELS[r.cat] || r.cat,
                             pdfSanitize(r.ref.type || '-'), pdfSanitize(((r.ref.brand || '') + ' ' + (r.ref.model || '')).trim() || '-'),
                             pdfSanitize((r.ref.serial && r.ref.serial.toUpperCase() !== 'N/A') ? r.ref.serial : '-'),
-                            pdfSanitize(r.ref.loc || '-'), (r.ref.workingStatus || 'Working') === 'Working' ? 'Yes' : 'NO',
+                            pdfSanitize(isAll ? ((r.ref.dept || '-') + ' / ' + (r.ref.loc || '-')) : (r.ref.loc || '-')), (r.ref.workingStatus || 'Working') === 'Working' ? 'Yes' : 'NO',
                             pdfSanitize(getInventoryOwner(r.ref) || '-'),
                             r.lastPm ? formatDateOnly(r.lastPm) : '-', r.nextPm ? formatDateOnly(r.nextPm) : '-', lbl[r.status] || r.status
                         ]),
@@ -29454,10 +29462,11 @@ async function imihigoPdf_(d) {
             sel.style.display = isInfra ? 'block' : 'none';
             if (isInfra) {
                 const c = sel.value;
-                sel.innerHTML = '<option value="">— Select Department —</option>';
-                Object.keys(DEPARTMENTS).forEach(d => {
+                sel.innerHTML = '<option value="' + ALL_DEPTS + '">🏢 All departments</option>';
+                Object.keys(DEPARTMENTS).sort().forEach(d => {
                     const o = document.createElement('option');
-                    o.value = d; o.textContent = d;
+                    o.value = d;
+                    o.textContent = d + (normalizeText(d) === normalizeText(currentInchargeDept) ? ' (mine)' : '');
                     sel.appendChild(o);
                 });
                 sel.value = c || currentInchargeDept || INFRA_DEPT_NAME;
