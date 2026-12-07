@@ -1629,12 +1629,19 @@ window.setupPushNotifications = async function(userName) {
             margin-bottom: 4px
         }
 
-        .qr-sticker .sticker-hint {
-            font-size: .7rem;
-            color: #1e4a6d;
-            font-weight: 700;
-            letter-spacing: .4px
-        }
+       .qr-sticker .sticker-hint {
+    display: block;
+    margin-top: 6px;
+    padding: 6px 8px;
+    background: #0b3d91;
+    color: #fff;
+    border-radius: 8px;
+    font-size: .82rem;
+    font-weight: 900;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+    line-height: 1.25;
+}
 
         #refInfoPage {
             position: fixed;
@@ -4194,7 +4201,7 @@ body[class*="theme-"] .notif-bell:hover{ border-color:var(--t2); background:var(
 #qrPrintArea .qr-canvas-wrap canvas{width:48mm!important;height:48mm!important}
 #qrPrintArea .sticker-tag{font-size:.95rem!important}
 #qrPrintArea .sticker-loc,#qrPrintArea .sticker-brand{font-size:.8rem!important}
-#qrPrintArea .sticker-hint{font-size:.72rem!important}
+#qrPrintArea .sticker-hint{font-size:.95rem!important;padding:7px 6px!important}
   #qrPrintArea *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #appFooter{display:none!important}
 }
@@ -9423,7 +9430,10 @@ function escapeHtml(s) {
                 try { const r = localStorage.getItem(getCacheKey(t)); return r ? JSON.parse(r) : null; } catch (e) { return null; }
             }
 
-            function mapFirestoreEquipment(docId, data) {
+            function defaultTypeForCat_(cat) {
+    return (TYPES_BY_CATEGORY[cat] || TYPES_BY_CATEGORY.equipment)[0];
+}
+function mapFirestoreEquipment(docId, data) {
                 if (!data) return null;
                 const cat = String(data.type || 'fridge').toLowerCase().trim();
                 const validCats = ['fridge', 'equipment', 'electrical', 'ac', 'biomedical', 'ups', 'laundry', 'compressor', 'vacuum', 'wastewater', 'generator', 'mortuary', 'incinerator', 'lightning', 'access_control'];
@@ -9434,7 +9444,7 @@ function escapeHtml(s) {
                     dept: data.dept || '',
                     loc: data.loc || '',
                     equipName: data.equipName || '',
-                    type: data.equipType || 'Fridge',
+                    type: data.equipType || defaultTypeForCat_(cat),
                     brand: data.brand || '(unspecified)',
                     model: data.model || '',
                     serial: data.serial || 'N/A',
@@ -9449,26 +9459,14 @@ function escapeHtml(s) {
                     transferHistory: Array.isArray(data.transferHistory) ? data.transferHistory : [] // ✅ NEW
                 };
             }
-           async function fetchAllInventory() {
-    // ✅ REMOVED CACHE: We must always fetch live data so transfers reflect instantly
+async function fetchAllInventory() {
     try {
         if (!window.FB || !window.FB.ready) return [];
-        
-        const q = window.FB.query(
-            window.FB.collection(window.FB.db, 'equipment'),
-            window.FB.limit(1000)
-        );
-        const snap = await window.FB.getDocs(q);
-        
-        const out = [];
-        snap.forEach(doc => {
-            const m = mapFirestoreEquipment(doc.id, doc.data());
-            if (m) out.push(m);
-        });
-        return out;
-    } catch (e) { 
+        const rows = await fetchAllRows_('equipment');
+        return rows.map(r => mapFirestoreEquipment(r.id, r)).filter(Boolean);
+    } catch (e) {
         console.error('fetchAllInventory error:', e);
-        return []; 
+        return [];
     }
 }
             async function rememberLocation(dept, loc) {
@@ -9487,7 +9485,7 @@ function escapeHtml(s) {
                 const now = window.FB.serverTimestamp();
                 const ref = await window.FB.addDoc(window.FB.collection(window.FB.db, 'equipment'), {
                     type: item.equipCategory || 'fridge',
-                    equipType: item.type || 'Fridge',
+                    equipType: item.type || defaultTypeForCat_(item.equipCategory || 'fridge'),
                     equipName: item.equipName || '',
                     tag: item.tag, dept: item.dept, loc: item.loc,
                     brand: item.brand || '(unspecified)',
@@ -9523,7 +9521,7 @@ function escapeHtml(s) {
                     type: _cat,
                     equipName: updated.equipName || '',
                     tag: updated.tag, dept: updated.dept, loc: updated.loc,
-                    equipType: updated.type || 'Fridge',
+                    equipType: updated.type || defaultTypeForCat_(_cat),
                     brand: updated.brand || '(unspecified)',
                     model: updated.model || '',
                     serial: updated.serial || 'N/A',
@@ -11180,6 +11178,8 @@ updateWorkDateDisplay();
                 if (nBlock) nBlock.style.display = (!isCustomCat && cat !== 'fridge' && cat !== 'ac') ? 'block' : 'none';
                 
                 renderBioChecklistForRef(isCustomCat ? ref : null);
+                window.__ckOverride = '';
+if (!isCustomCat && (cat === 'fridge' || cat === 'ac' || cat === 'electrical')) applyChecklistOverride_(ref);
 
                 // 2. Handle Freezer vs Fridge Temp items
                 if (cat === 'fridge') {
@@ -11909,9 +11909,10 @@ if (!_known) {
                 });
                 
                 const cat = ref.equipCategory || getCategoryForType(ref.type);
-                const isAC = cat === 'ac';
-                const isFridge = cat === 'fridge';
-                const isBio = CUSTOM_PM_CATEGORIES.includes(cat);
+               const _ov = window.__ckOverride === ref.tag;
+const isAC = cat === 'ac' && !_ov;
+const isFridge = cat === 'fridge' && !_ov;
+const isBio = CUSTOM_PM_CATEGORIES.includes(cat) || _ov;
 
                 const data = {
                     refTag: ref.tag, refLocation: ref.loc, refDept: ref.dept, refType: ref.type,
@@ -12948,7 +12949,7 @@ if (otherCard) otherCard.style.display = isInfraIC ? 'block' : 'none';
                 // status intentionally NOT printed on sticker — live status only shown when scanned
                 const h = document.createElement('div');
                 h.className = 'sticker-hint';
-                h.textContent = '📱 Scan for live PM status + tech contact';
+                h.textContent = '📱 SCAN FOR LIVE MAINTENANCE STATUS';
                 s.appendChild(h);
                 return s;
             }
@@ -25740,10 +25741,12 @@ function collectUpsMonitoring() {
         upsReadings: readings
     };
 }
+
 function upsSummary(l) {
     if (!l || !Array.isArray(l.upsItemTexts)) return '—';
     const done = String(l.upsItems || '').split('|').filter(Boolean).length;
     return done + '/' + l.upsItemTexts.length + ' checked · ' + (l.phaseType === 'three' ? '3-phase' : '1-phase');
+    if (l && Array.isArray(l.monItemTexts)) return String(l.monItems || '').split('|').filter(Boolean).length + '/' + l.monItemTexts.length + ' checked';
 }
 function upsDetailsText(l) {
     const set = new Set(String(l.upsItems || '').split('|').filter(Boolean));
@@ -25853,6 +25856,7 @@ bindUpsPhaseSync('editMonPhaseType', 'editMonChecklist');
                 document.querySelectorAll('.monitor-checklist-group').forEach(el => el.style.display = 'none');
                 const target = document.getElementById('monitor-cat-' + cat);
                 if (target) target.style.display = 'block';
+                renderMonOverride_();
             }
             
             // Handle Custom Level Buttons (MIN / MED / MAX)
@@ -26287,7 +26291,13 @@ bindUpsPhaseSync('editMonPhaseType', 'editMonChecklist');
                             remarks: document.getElementById('comp_remarks')?.value || ''
                         });
                     }
-
+if (window.__monOv && window.__monOv.cat === cat) {
+    Object.assign(payload, {
+        monItemTexts: window.__monOv.items.slice(),
+        monSections: window.__monOv.sections.map(s => ({ title: s.title || '', items: (s.items || []).slice() })),
+        monItems: window.__monOv.items.map((t, i) => i + 1).filter(n => document.getElementById('mon_chk' + n)?.checked).join('|')
+    });
+}
                     if (!window.FB || !window.FB.ready) throw new Error('Database offline.');
                     
                     await window.FB.addDoc(window.FB.collection(window.FB.db, 'equipmentMonitoring'), payload);
@@ -27804,12 +27814,14 @@ document.getElementById('technicianSection')?.addEventListener('change', e => {
                     ...(isInfrastructureUser() ? [
                         { view: 'ic-team-tracking', icon: '👨‍🔧', label: 'Team Tracker' },
                         { view: 'ic-global-analysis', icon: '🌍', label: 'Global Analysis' },
-{ view: 'ic-other-dept', icon: '🏢', label: 'Work in Other Depts' }
+{ view: 'ic-other-dept', icon: '🏢', label: 'Work in Other Depts' },
+{ view: 'ic-match', icon: '🧩', label: 'Match Equipment' }
                     ] : [])
                 ]},
                 { group: 'Equipment', items: [
                     { view: 'ic-pm-status', icon: '📅', label: 'Department PM Status' },
                     { view: 'ic-inventory', icon: '📦', label: 'Department Inventory' },
+                    ...(isInfrastructureUser() ? [{ view: 'ic-checklists', icon: '📝', label: 'Checklist Editor' }] : []),
                     ...(isInfrastructureUser() ? [MON_ITEM] : [])
                 ]},
                 { group: 'Reports', items: [
@@ -28066,6 +28078,10 @@ wrapStandalone('reqStoreCard', 'req-store');
 wrapStandalone('reqCardsCard', 'req-cards');
 ensureImihigoDom();
 wrapStandalone('imihigoCard', 'tech-imihigo');
+ensureEqMatchDom_();
+wrapStandalone('eqMatchCard', 'ic-match');
+ensureChecklistEditorDom_();
+wrapStandalone('chkEditCard', 'ic-checklists');
         }
 
         /* ---------- Render sidebar ---------- */
@@ -28181,6 +28197,8 @@ wrapStandalone('imihigoCard', 'tech-imihigo');
             }
             if (viewId === 'dc-schedules') renderDcSchedules();
             if (viewId === 'ic-other-dept') renderIcOtherDept();
+if (viewId === 'ic-match') renderEqMatch_();
+if (viewId === 'ic-checklists') renderChkEditor_();
             if (viewId === 'ic-tasks') { refreshIcCreatedTasks(); refreshMyTasksForRole('incharge'); }
 if (viewId === 'req-main') renderRequests();
 if (viewId === 'req-store') renderStore();
@@ -29445,6 +29463,241 @@ async function imihigoPdf_(d) {
     for (let p = 1; p <= tp; p++) { doc.setPage(p); drawChubFooter(doc, p, tp); }
     doc.save('CHUB_IMIHIGO_' + d.qk + '_' + pdfSanitize(d.me).replace(/\s+/g, '_') + '.pdf');
 }
+/* ===== 🧩 INFRA IN-CHARGE: MATCH EQUIPMENT ===== */
+let EQM_ROWS = [], EQM_TECHS = [], EQM_SEL = new Set(), EQM_PREFILLED = false;
+const EQM_FIELDS = ['eqmSetCat', 'eqmSetType', 'eqmSetDept', 'eqmSetLoc', 'eqmSetOwner', 'eqmSetWs'];
+const EQM_GUESS = [['mortuary', /mortuary/i], ['ac', /air ?con|split|cassette|\bac\b/i], ['fridge', /fridge|freez|refrig/i],
+    ['ups', /\bups\b|inverter/i], ['generator', /generator|genset/i], ['compressor', /compressor/i], ['vacuum', /vacuum/i],
+    ['wastewater', /waste ?water|sewage/i], ['laundry', /wash|dryer|iron|laundry/i], ['incinerator', /incinerat/i],
+    ['lightning', /lightn|surge/i], ['access_control', /access|cctv|finger/i], ['electrical', /lamp|switch|socket|panel|electric/i]];
+
+async function fetchAllRows_(table) {
+    const out = [];
+    for (let from = 0; ; from += 1000) {
+        const { data, error } = await window.FB.supabase.from(table).select('*').order('id').range(from, from + 999);
+        if (error) throw error;
+        out.push(...data);
+        if (data.length < 1000) return out;
+    }
+}
+const eqmCat_ = r => String(r.type || 'fridge').toLowerCase().trim();
+const eqmOwner_ = r => String(r.owner || r.technician || '').trim();
+const eqmTechOf_ = name => EQM_TECHS.find(t => sameOwner(t, name)) || '';
+
+function eqmInScope_(r) {
+    if (eqmTechOf_(eqmOwner_(r))) return true;
+    return eqmCat_(r) !== 'biomedical' && normalizeText(r.dept) !== normalizeText(BIOMEDICAL_DEPT_NAME);
+}
+function eqmProblems_(r, tags) {
+    const p = [], cat = eqmCat_(r), o = eqmOwner_(r);
+    const add = (hidden, text) => p.push({ hidden, text });
+    if (!BULK_CATS.includes(cat)) add(true, 'Invalid category: ' + r.type);
+    if (cat === 'biomedical') add(true, 'Marked biomedical');
+    if (!o) add(true, 'No technician');
+    else if (!eqmTechOf_(o)) add(true, 'Owner is not an Infra technician: ' + o);
+    if (!Object.keys(DEPARTMENTS).some(d => normalizeText(d) === normalizeText(r.dept))) add(false, 'Unknown department');
+    if (!r.loc) add(false, 'No location');
+    if (!r.equipType || (r.equipType === 'Fridge' && cat !== 'fridge')) add(false, 'Type does not match category');
+    if (!r.tag) add(false, 'No tag');
+    else if (tags[normalizeText(r.tag)] > 1) add(false, 'Duplicate tag');
+    return p;
+}
+
+function ensureEqMatchDom_() {
+    if (document.getElementById('eqMatchCard')) return;
+    const host = document.querySelector('.app-main'); if (!host) return;
+    const d = document.createElement('div');
+    d.id = 'eqMatchCard'; d.className = 'card';
+    d.style.cssText = 'margin-bottom:24px;border:2px solid #0e7490;';
+    const field = (label, html) => `<div class="field-group" style="margin:0;"><label>${label}</label>${html}</div>`;
+    d.innerHTML = `
+      <div class="card-header"><span>🧩</span> Match Equipment <span id="eqmCount" style="margin-left:auto;font-size:.8rem;"></span></div>
+      <div class="card-body">
+        <div class="dash-toolbar">
+          <select id="eqmProblem">
+            <option value="hidden">🚫 Not visible to technicians</option>
+            <option value="bad">⚠️ Any problem</option>
+            <option value="all">📋 All equipment</option>
+          </select>
+          <select id="eqmTech"></select><select id="eqmDept"></select>
+          <input type="text" id="eqmSearch" placeholder="🔍 Tag, name, serial, location…" style="flex:1;min-width:180px;padding:10px;">
+          <button class="btn-secondary" id="eqmRefresh">🔄 Refresh</button>
+        </div>
+        <p style="font-size:.85rem;margin-bottom:8px;">Tick equipment, fill only what must change, then press Apply.</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:12px;">
+          ${field('Category', '<select id="eqmSetCat"></select>')}
+          ${field('Type', '<input type="text" id="eqmSetType" list="eqmTypeList"><datalist id="eqmTypeList"></datalist>')}
+          ${field('Department', '<select id="eqmSetDept"></select>')}
+          ${field('Location', '<input type="text" id="eqmSetLoc" list="eqmLocList"><datalist id="eqmLocList"></datalist>')}
+          ${field('Dedicated technician', '<select id="eqmSetOwner"></select>')}
+          ${field('Working status', '<select id="eqmSetWs"><option value="">— no change —</option><option>Working</option><option>Not Working</option></select>')}
+        </div>
+        <button class="btn-approve" id="eqmApply">✅ Apply to selected</button>
+        <button class="btn-secondary" id="eqmAuto">✨ Auto-match names and categories</button>
+        <div style="overflow:auto;max-height:60vh;margin-top:12px;">
+          <table class="inv-table"><thead><tr><th><input type="checkbox" id="eqmAll"></th><th>Tag</th><th>Name</th><th>Category</th>
+          <th>Type</th><th>Department</th><th>Location</th><th>Technician</th><th>Problems</th></tr></thead>
+          <tbody id="eqmBody"></tbody></table>
+        </div>
+      </div>`;
+    host.appendChild(d);
+    const E = id => document.getElementById(id);
+    const refilter = () => { EQM_SEL.clear(); eqmFormSync_(); eqmDraw_(); };
+    ['eqmProblem', 'eqmTech', 'eqmDept'].forEach(id => E(id).onchange = refilter);
+    E('eqmSearch').oninput = refilter;
+    E('eqmRefresh').onclick = renderEqMatch_;
+    E('eqmSetCat').onchange = E('eqmSetDept').onchange = eqmHints_;
+    E('eqmApply').onclick = eqmApply_;
+    E('eqmAuto').onclick = eqmAutoMatch_;
+    E('eqmBody').onchange = e => {
+        const id = e.target.dataset.id; if (!id) return;
+        e.target.checked ? EQM_SEL.add(id) : EQM_SEL.delete(id);
+        eqmFormSync_();
+    };
+    E('eqmAll').onchange = e => {
+        E('eqmBody').querySelectorAll('[data-id]').forEach(c => {
+            c.checked = e.target.checked;
+            c.checked ? EQM_SEL.add(c.dataset.id) : EQM_SEL.delete(c.dataset.id);
+        });
+        eqmFormSync_();
+    };
+}
+
+function eqmOptions_(id, pairs) {
+    const s = document.getElementById(id), keep = s.value;
+    s.innerHTML = pairs.map(([v, t]) => `<option value="${escapeHtml(v)}">${escapeHtml(t)}</option>`).join('');
+    if (pairs.some(p => p[0] === keep)) s.value = keep;
+}
+
+async function renderEqMatch_() {
+    ensureEqMatchDom_();
+    const body = document.getElementById('eqmBody');
+    body.innerHTML = '<tr><td colspan="9">⏳ Loading…</td></tr>';
+    try {
+        USERS_CACHE = null;
+        LIVE_USERS = await loadUsersFromFirestore();
+        EQM_TECHS = await icoTechNames_();
+        const all = await fetchAllRows_('equipment');
+        const tags = {};
+        all.forEach(r => { const k = normalizeText(r.tag); tags[k] = (tags[k] || 0) + 1; });
+        EQM_ROWS = all.filter(eqmInScope_);
+        EQM_ROWS.forEach(r => r._p = eqmProblems_(r, tags));
+        const depts = Object.keys(DEPARTMENTS).sort().map(d => [d, d]);
+        eqmOptions_('eqmTech', [['all', 'All technicians'], ['none', 'No valid technician']].concat(
+            EQM_TECHS.map(t => [t, t + ' (' + EQM_ROWS.filter(r => sameOwner(eqmOwner_(r), t)).length + ')'])));
+        eqmOptions_('eqmDept', [['all', 'All departments']].concat(depts));
+        eqmOptions_('eqmSetDept', [['', '— no change —']].concat(depts));
+        eqmOptions_('eqmSetOwner', [['', '— no change —']].concat(EQM_TECHS.map(t => [t, t])));
+        eqmOptions_('eqmSetCat', [['', '— no change —']].concat(
+            BULK_CATS.filter(c => c !== 'biomedical').map(c => [c, QR_CAT_LABELS[c] || c])));
+        EQM_SEL.clear(); eqmFormSync_(); eqmHints_(); eqmDraw_();
+    } catch (e) {
+        body.innerHTML = '<tr><td colspan="9">⚠️ ' + escapeHtml(e.message) + '</td></tr>';
+    }
+}
+
+function eqmShown_() {
+    const f = gv_('eqmProblem'), t = gv_('eqmTech'), d = gv_('eqmDept'), q = gv_('eqmSearch').toLowerCase().trim();
+    return EQM_ROWS.filter(r =>
+        (f === 'all' || (f === 'bad' ? r._p.length : r._p.some(p => p.hidden))) &&
+        (t === 'all' || (t === 'none' ? !eqmTechOf_(eqmOwner_(r)) : sameOwner(eqmOwner_(r), t))) &&
+        (d === 'all' || normalizeText(r.dept) === normalizeText(d)) &&
+        (!q || [r.tag, r.equipName, r.serial, r.loc, r.equipType].join(' ').toLowerCase().includes(q))
+    ).slice(0, 300);
+}
+
+function eqmDraw_() {
+    const rows = eqmShown_(), c = v => escapeHtml(v || '—');
+    document.getElementById('eqmAll').checked = false;
+    document.getElementById('eqmCount').textContent = rows.length + ' shown (max 300) · ' +
+        EQM_ROWS.filter(r => r._p.some(p => p.hidden)).length + ' not visible';
+    document.getElementById('eqmBody').innerHTML = rows.map(r => `<tr>
+        <td><input type="checkbox" data-id="${escapeHtml(r.id)}"></td>
+        <td>${c(r.tag)}</td><td>${c(r.equipName)}</td><td>${c(r.type)}</td><td>${c(r.equipType)}</td>
+        <td>${c(r.dept)}</td><td>${c(r.loc)}</td><td>${c(eqmOwner_(r))}</td>
+        <td>${r._p.map(p => (p.hidden ? '🚫 ' : '⚠️ ') + escapeHtml(p.text)).join('<br>') || '✅'}</td></tr>`).join('')
+        || '<tr><td colspan="9">✅ Nothing found for these filters.</td></tr>';
+}
+
+function eqmHints_() {
+    const cat = gv_('eqmSetCat'), dept = gv_('eqmSetDept');
+    const types = new Set(TYPES_BY_CATEGORY[cat] || []);
+    const locs = new Set((DEPARTMENTS[dept] || {}).services || []);
+    EQM_ROWS.forEach(r => {
+        if (r.equipType && (!cat || eqmCat_(r) === cat)) types.add(r.equipType);
+        if (r.loc && (!dept || r.dept === dept)) locs.add(r.loc);
+    });
+    const html = s => Array.from(s).sort().map(v => `<option value="${escapeHtml(v)}">`).join('');
+    document.getElementById('eqmTypeList').innerHTML = html(types);
+    document.getElementById('eqmLocList').innerHTML = html(locs);
+}
+
+function eqmFormSync_() {
+    const r = EQM_SEL.size === 1 ? EQM_ROWS.find(x => EQM_SEL.has(String(x.id))) : null;
+    if (!r && !EQM_PREFILLED) return;
+    const v = r ? [eqmCat_(r), r.equipType, r.dept, r.loc, eqmTechOf_(eqmOwner_(r)), r.workingStatus] : [];
+    EQM_FIELDS.forEach((id, i) => document.getElementById(id).value = v[i] || '');
+    EQM_PREFILLED = !!r;
+    eqmHints_();
+}
+
+async function eqmApply_() {
+    const rows = EQM_ROWS.filter(r => EQM_SEL.has(String(r.id)));
+    if (!rows.length) { toast('Tick at least one equipment.', 'warn'); return; }
+    const want = { type: gv_('eqmSetCat'), equipType: gv_('eqmSetType').trim(), dept: gv_('eqmSetDept'),
+        loc: gv_('eqmSetLoc').trim(), owner: gv_('eqmSetOwner'), workingStatus: gv_('eqmSetWs') };
+    const patchOf = r => Object.fromEntries(Object.entries(want).filter(([k, v]) => v && v !== r[k]));
+    await eqmSave_(rows, patchOf);
+}
+
+async function eqmAutoMatch_() {
+    const rows = EQM_SEL.size ? EQM_ROWS.filter(r => EQM_SEL.has(String(r.id))) : eqmShown_();
+    await eqmSave_(rows, r => {
+        const patch = {};
+        if (!BULK_CATS.includes(eqmCat_(r))) {
+            const hit = EQM_GUESS.find(g => g[1].test([r.type, r.equipType, r.equipName].join(' ')));
+            const cat = BULK_CAT_SYN[bulkHk_(r.type)] || (hit && hit[0]);
+            if (cat) patch.type = cat;
+        }
+        const words = normalizeText(eqmOwner_(r)).split(' ').filter(w => w.length > 2);
+        if (words.length && !eqmTechOf_(eqmOwner_(r))) {
+            const hits = EQM_TECHS.filter(t => words.every(w => normalizeText(t).split(' ').includes(w)));
+            if (hits.length === 1) patch.owner = hits[0];
+        }
+        return patch;
+    });
+}
+
+async function eqmSave_(rows, patchOf) {
+    const jobs = rows.map(r => ({ r, patch: patchOf(r) })).filter(j => Object.keys(j.patch).length);
+    if (!jobs.length) { toast('Nothing to change.', 'warn'); return; }
+    const preview = jobs.slice(0, 5).map(j => (j.r.tag || j.r.equipName) + ' → ' + Object.values(j.patch).join(', ')).join(' | ');
+    if (!await smartConfirm('Update ' + jobs.length + ' equipment? ' + preview,
+        { title: 'Match equipment', icon: '🧩', okText: 'Update', danger: false })) return;
+    let ok = 0, failure = '';
+    const gained = {};
+    for (const { r, patch } of jobs) {
+        const oldOwner = eqmOwner_(r);
+        if ((patch.owner && patch.owner !== oldOwner) || patch.dept) {
+            patch.transferHistory = (Array.isArray(r.transferHistory) ? r.transferHistory : []).concat({
+                fromDept: r.dept, toDept: patch.dept || r.dept, fromOwner: oldOwner, toOwner: patch.owner || oldOwner,
+                transferredBy: currentLoggedInName, transferredAt: new Date().toISOString(), reason: 'Database matching'
+            });
+        }
+        patch.updatedAt = new Date().toISOString();
+        const { data, error } = await window.FB.supabase.from('equipment').update(patch).eq('id', r.id).select('id');
+        if (error || !data.length) { failure = error ? error.message : 'Blocked by Supabase policy'; continue; }
+        ok++;
+        if (patch.owner && !sameOwner(patch.owner, oldOwner)) gained[patch.owner] = (gained[patch.owner] || 0) + 1;
+    }
+    for (const [name, n] of Object.entries(gained)) {
+        await createNotification({ recipient: name, type: 'equipment_transferred_in', title: '🧩 Equipment assigned to you',
+            message: currentLoggedInName + ' assigned ' + n + ' equipment to you.' });
+    }
+    invalidateCache('equipment');
+    showStatus(ok + ' updated' + (failure ? ', ' + (jobs.length - ok) + ' failed: ' + failure : '.'), !failure);
+    await renderEqMatch_();
+}
         // ===== NEW: INFRA IN-CHARGE TEAM TRACKING & GLOBAL ANALYSIS =====
         let IC_TEAM_STATUS_FILTER = 'all';
 
@@ -30259,6 +30512,175 @@ document.getElementById('icOtherPdf')?.addEventListener('click', async function 
     try { await icoPdf_(); } catch (e) { showStatus('⚠️ ' + e.message, false); }
     this.disabled = false; this.innerHTML = o;
 });
+/* ============================================================
+   📝 CHECKLIST EDITOR (Infrastructure In-Charge)
+   ============================================================ */
+const CHK_DEF_PM = {
+    fridge: [['Cleaning & Hygiene', JC_CLEAN_TEXTS], ['Temperature & Performance', JC_TEMP_TEXTS], ['Door, Seals & Function', JC_DOOR_TEXTS]],
+    ac: [['Filters, Coils & Airflow', AC_AIRFLOW_TEXTS], ['Electrical & Refrigerant', AC_ELECTRICAL_TEXTS], ['Drainage & Performance', AC_DRAINAGE_TEXTS]]
+};
+const CHK_DEF_MON = {
+    generator: [
+        ['Visual & Mechanical', ['No leaks (oil, coolant, fuel)', 'Belt tension & wear', 'Hoses & connections condition', 'Radiator / cooling fins clean', 'Battery terminals & electrolyte level', 'Mounting bolts & vibration isolators']],
+        ['Protection Systems', ['Low oil pressure shutdown', 'High coolant temperature shutdown', 'Overcrank / overspeed trip', 'Low coolant level alarm', 'Emergency stop function', 'Battery charger & voltage (24V)']],
+        ['ATS / Transfer', ['Phase rotation change detection', 'Automatic transfer test (simulate outage)', 'Voltage & frequency on transfer (400V / 50Hz)', 'Return to normal after delay', 'Phase failure detection', 'Under/overvoltage detection']]
+    ],
+    wastewater: [], compressor: []
+};
+let CHK_TARGETS = [];
+const chkDefText_ = g => (g || []).map(x => '# ' + x[0] + '\n' + x[1].map(i => '- ' + i).join('\n')).join('\n\n');
+const isInfraIc_ = () => (currentRole === 'incharge' || userHasPermission('incharge')) && isInfrastructureUser();
+
+function ensureChecklistEditorDom_() {
+    if (document.getElementById('chkEditCard')) return;
+    const host = document.querySelector('.app-main'); if (!host) return;
+    const d = document.createElement('div');
+    d.id = 'chkEditCard'; d.className = 'card';
+    d.style.cssText = 'margin-bottom:24px;border:2px solid #1b6b3f;';
+    d.innerHTML = `
+      <div class="card-header" style="background:#e2f0e6;color:#1b6b3f;"><span>📝</span> Checklist Editor — items checked on Infrastructure technicians' equipment</div>
+      <div class="card-body">
+        <p style="font-size:.88rem;color:#3a6583;margin-bottom:12px;">Choose what to edit, change the items, then Save. The change applies to <strong>every unit of that type</strong> for all Infrastructure technicians. Use <code># Section name</code> for sections and <code>- item</code> for each check.</p>
+        <div class="dash-toolbar">
+          <label for="chkMode">What:</label>
+          <select id="chkMode"><option value="pm">🔧 PM inspection checklist</option><option value="mon">📊 Equipment monitoring checklist</option></select>
+          <label for="chkTarget">Equipment:</label>
+          <select id="chkTarget" style="min-width:280px;"></select>
+        </div>
+        <div id="chkInfo" style="font-size:.85rem;margin:8px 0;color:#5b7b96;"></div>
+        <textarea id="chkText" class="remark-input" rows="16" style="font-family:monospace;font-size:.85rem;"></textarea>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+          <button class="btn-approve" id="chkSave">💾 Save checklist</button>
+          <button class="btn-secondary" id="chkDefault">↩️ Load standard text</button>
+          <button class="btn-remove" id="chkReset">🗑️ Reset to standard (remove my edits)</button>
+        </div>
+      </div>`;
+    host.appendChild(d);
+    document.getElementById('chkMode').onchange = renderChkEditor_;
+    document.getElementById('chkTarget').onchange = chkLoad_;
+    document.getElementById('chkDefault').onclick = () => {
+        const t = CHK_TARGETS[+document.getElementById('chkTarget').value];
+        if (t) document.getElementById('chkText').value = t.def || '';
+    };
+    document.getElementById('chkSave').onclick = chkSave_;
+    document.getElementById('chkReset').onclick = chkReset_;
+}
+
+async function renderChkEditor_() {
+    ensureChecklistEditorDom_();
+    const info = document.getElementById('chkInfo'), sel = document.getElementById('chkTarget');
+    if (!isInfraIc_()) { info.textContent = '⛔ Only the Infrastructure In-Charge can edit checklists.'; sel.innerHTML = ''; return; }
+    info.textContent = '⏳ Loading…';
+    try {
+        if (!Object.keys(LIVE_USERS).length) LIVE_USERS = await loadUsersFromFirestore();
+        const techs = await icoTechNames_();
+        const inv = (await fetchAllInventory()).filter(a => techs.some(t => sameOwner(getInventoryOwner(a), t)) && !equipIsBiomedical(a));
+        const mode = document.getElementById('chkMode').value;
+        CHK_TARGETS = [];
+        if (mode === 'pm') {
+            const g = {};
+            inv.forEach(a => {
+                if (!a.type) return;
+                const cat = a.equipCategory || getCategoryForType(a.type);
+                const k = cat + '||' + a.type;
+                (g[k] = g[k] || { cat, type: a.type, n: 0 }).n++;
+            });
+            Object.values(g).sort((a, b) => (a.cat + a.type).localeCompare(b.cat + b.type)).forEach(x => CHK_TARGETS.push({
+                label: (QR_CAT_LABELS[x.cat] || x.cat) + ' › ' + x.type + ' (' + x.n + ' unit' + (x.n > 1 ? 's' : '') + ')',
+                type: x.type, saveCat: x.cat, def: chkDefText_(CHK_DEF_PM[x.cat])
+            }));
+        } else {
+            [['generator', '⚡ Generators (all units)'], ['wastewater', '💧 Waste water (all units)'], ['compressor', '🌬️ Air compressors (all units)']].forEach(c =>
+                CHK_TARGETS.push({ label: c[1], type: 'MON_' + c[0], saveCat: 'monitoring', def: chkDefText_(CHK_DEF_MON[c[0]]) }));
+            inv.filter(a => (a.equipCategory || getCategoryForType(a.type)) === 'ups').forEach(a => CHK_TARGETS.push({
+                label: '🔋 UPS › ' + (a.equipName || a.tag) + (a.phaseType === 'three' ? ' (3-phase)' : ' (1-phase)'),
+                type: a.equipName || a.tag, saveCat: 'ups',
+                def: a.phaseType === 'three' ? UPS_THREE_PHASE_CHECKLIST : UPS_SINGLE_PHASE_CHECKLIST
+            }));
+        }
+        sel.innerHTML = CHK_TARGETS.length
+            ? CHK_TARGETS.map((t, i) => `<option value="${i}">${escapeHtml(t.label)}</option>`).join('')
+            : '<option value="">— no equipment found —</option>';
+        await chkLoad_();
+    } catch (e) { info.textContent = '⚠️ ' + e.message; }
+}
+
+async function chkLoad_() {
+    const t = CHK_TARGETS[+document.getElementById('chkTarget').value];
+    const ta = document.getElementById('chkText'), info = document.getElementById('chkInfo');
+    ta.value = '';
+    if (!t) return;
+    delete BIO_CHECKLIST_CACHE[bioTypeKey(t.type)];
+    const cl = normalizeLegacyChecklist(await fetchBioChecklist(t.type));
+    if (cl) { ta.value = checklistToText(cl); info.innerHTML = '✅ Showing the <strong>customised</strong> checklist.'; }
+    else { ta.value = t.def || ''; info.innerHTML = 'ℹ️ Showing the <strong>standard</strong> checklist (not customised yet). Edit and Save to apply it.'; }
+}
+
+async function chkSave_() {
+    const t = CHK_TARGETS[+document.getElementById('chkTarget').value];
+    if (!t) return;
+    const parsed = parseStructuredChecklist(document.getElementById('chkText').value);
+    if (!parsed.flatItems.length) { toast('Add at least one item.', 'warn'); return; }
+    if (!await smartConfirm('Save this checklist for ALL units of "' + t.label + '"? Technicians will see it on their next PM / monitoring.',
+        { title: '📝 Save checklist', icon: '📝', okText: 'Save', danger: false })) return;
+    try {
+        await saveBioChecklist(t.type, parsed, t.saveCat);
+        delete BIO_CHECKLIST_CACHE[bioTypeKey(t.type)];
+        showStatus('✅ Checklist saved (' + parsed.flatItems.length + ' items).', true);
+        chkLoad_();
+    } catch (e) { showStatus('⚠️ ' + e.message, false); }
+}
+
+async function chkReset_() {
+    const t = CHK_TARGETS[+document.getElementById('chkTarget').value];
+    if (!t) return;
+    if (!await smartConfirm('Remove your edits and go back to the standard checklist for "' + t.label + '"?',
+        { title: '↩️ Reset checklist', icon: '↩️', okText: 'Reset', danger: true })) return;
+    const k = bioTypeKey(t.type);
+    await firestoreConfigSet('CustomChecklist_' + k, '');
+    await firestoreConfigSet('BioChecklist_' + k, '');
+    delete BIO_CHECKLIST_CACHE[k];
+    showStatus('↩️ Back to the standard checklist.', true);
+    chkLoad_();
+}
+
+/* ---- technician PM form: use the edited checklist for fridge / AC / electrical ---- */
+async function applyChecklistOverride_(ref) {
+    const cl = await fetchBioChecklist(ref.type);
+    if (!cl || REF_FILTERED[refSelect.value] !== ref) return;
+    window.__ckOverride = ref.tag;
+    ['fridgeChecklistBlock', 'acChecklistBlock', 'noChecklistBlock'].forEach(id => {
+        const e = document.getElementById(id); if (e) e.style.display = 'none';
+    });
+    await renderBioChecklistForRef(ref);
+}
+
+/* ---- technician Monitoring form: use the edited checklist ---- */
+async function renderMonOverride_() {
+    const wrap = document.getElementById('monitorFormWrap'); if (!wrap) return;
+    const cat = document.getElementById('monitorCategory')?.value;
+    let box = document.getElementById('monOverrideBox');
+    if (!box) {
+        box = document.createElement('div'); box.id = 'monOverrideBox';
+        const so = wrap.querySelector('.signoff-section');
+        so.parentNode.insertBefore(box, so);
+    }
+    const grid = document.querySelector('#monitor-cat-generator > .grid-3');
+    if (grid) grid.style.display = '';
+    box.innerHTML = ''; window.__monOv = null;
+    if (!cat || cat === 'ups') return;          // UPS already has its own per-unit checklist
+    const cl = normalizeLegacyChecklist(await fetchBioChecklist('MON_' + cat));
+    if (!cl || document.getElementById('monitorCategory').value !== cat) return;
+    window.__monOv = { cat, items: cl.items, sections: cl.sections };
+    if (cat === 'generator' && grid) grid.style.display = 'none';
+    let i = 0;
+    box.innerHTML = `<div class="card" style="margin-bottom:24px;"><div class="card-header"><span>📋</span> Monitoring checklist</div><div class="card-body">` +
+        cl.sections.map(sec =>
+            (sec.title ? `<div style="font-weight:800;color:#12405e;margin:14px 0 8px;padding:8px 12px;background:#eef6fc;border-left:4px solid #1b6b3f;border-radius:8px;">📋 ${escapeHtml(sec.title)}</div>` : '') +
+            `<div class="bio-checklist-grid">` + (sec.items || []).map(it => { i++;
+                return `<div class="check-item"><input type="checkbox" id="mon_chk${i}"><label for="mon_chk${i}">${escapeHtml(it)}</label></div>`; }).join('') + `</div>`
+        ).join('') + `</div></div>`;
+}
         })();
 
 
