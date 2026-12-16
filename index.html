@@ -4183,6 +4183,7 @@ body[class*="theme-"] .notif-bell:hover{ border-color:var(--t2); background:var(
             }
         }
     </style>
+
 <style>
 /* ===== QR stickers: always 3 per row when printing ===== */
 @page { size: A4 portrait; margin: 8mm; }
@@ -4219,6 +4220,18 @@ body{padding-bottom:56px!important}
 body[class*="theme-"]:not(.dark) #appFooter{border-top-color:var(--tborder);color:var(--t1)}
 body.dark #appFooter{background:rgba(15,23,42,.97);color:#cbd5e1;border-top-color:#334155}
 @media (max-width:600px){ #appFooter{font-size:.68rem} #appFooter .footer-note{font-size:.68rem!important} }
+    /* ===== DOWNLOADS DROPDOWN ===== */
+.dl-dropdown{position:relative;display:inline-block}
+.dl-toggle{background:linear-gradient(135deg,#1e4a6d,#0b3d91);color:#fff;border:none;padding:14px 30px;border-radius:40px;font-weight:700;font-size:1rem;cursor:pointer;display:inline-flex;align-items:center;gap:10px;box-shadow:0 10px 18px -8px rgba(20,60,100,.35);font-family:inherit}
+.dl-toggle:hover{filter:brightness(1.1)}
+.dl-menu{display:none;position:absolute;bottom:calc(100% + 10px);left:0;min-width:310px;background:#fff;border:1px solid #cfdfeb;border-radius:18px;box-shadow:0 20px 40px -12px rgba(0,0,0,.35);padding:8px;z-index:3600}
+.dl-dropdown.open .dl-menu{display:block}
+.dl-menu button{display:flex;width:100%;align-items:center;gap:12px;background:transparent;color:#12405e;border:none;border-radius:12px;padding:12px 14px;font-weight:600;font-size:.92rem;text-align:left;cursor:pointer;box-shadow:none;transform:none;font-family:inherit}
+.dl-menu button:hover{background:#eef6fc;transform:none}
+body.dark .dl-menu{background:#1e293b;border-color:#334155}
+body.dark .dl-menu button{color:#e2e8f0}
+body.dark .dl-menu button:hover{background:#0f172a}
+@media (max-width:700px){.dl-dropdown{width:100%}.dl-toggle{width:100%;justify-content:center}.dl-menu{min-width:100%}}
 </style>
 </head>
 
@@ -4651,9 +4664,14 @@ body.dark #appFooter{background:rgba(15,23,42,.97);color:#cbd5e1;border-top-colo
                         <option value="compressor">🌬️ Air Compressor</option>
                     </select>
                 </div>
-                <button class="btn-pdf" id="exportMonitorPdfBtn"><span>📄</span> Export Current as PDF</button>
-                <button class="btn-pdf-all" id="downloadMonitorHistoryBtn" style="background:#7a4c9c;"><span>📚</span> Download All Records (PDF)</button>
-                <button class="btn-pdf-all" id="monDownloadAnalysisBtn" style="background:#0b6b3a;"><span>📊</span> Download Analysis Report (PDF)</button>
+                <div class="dl-dropdown">
+                    <button type="button" class="dl-toggle">📥 Downloads ▾</button>
+                    <div class="dl-menu">
+                        <button type="button" id="exportMonitorPdfBtn"><span>📄</span> Export Current as PDF</button>
+                        <button type="button" id="downloadMonitorHistoryBtn"><span>📚</span> Download All Records (PDF)</button>
+                        <button type="button" id="monDownloadAnalysisBtn"><span>📊</span> Download Analysis Report (PDF)</button>
+                    </div>
+                </div>
                 <button class="btn-sync" id="monSyncBtn"><span>🔄</span> Sync pending (<span id="monPendingCount">0</span>)</button>
                 <button class="btn-secondary" id="resetMonitorFormBtn">⟲ Reset form</button>
             </div>
@@ -6260,39 +6278,44 @@ body.dark #appFooter{background:rgba(15,23,42,.97);color:#cbd5e1;border-top-colo
         </div>
 
         <!-- ============ ACTION BUTTONS ============ -->
-        <div class="action-buttons" id="technicianActionButtons">
-            
-            <!-- NEW: Global Filter for PDF Downloads -->
+         <div class="action-buttons" id="technicianActionButtons">
+
+            <!-- Filter (now properly closed) -->
             <div style="display:flex; align-items:center; gap:8px; background:#eef6fc; padding:8px 16px; border-radius:40px; border:1.5px solid #bdd3e6; box-shadow: 0 4px 10px -4px rgba(0,0,0,.1);">
                 <label for="actionCategoryFilter" style="font-weight:700; color:#12405e; font-size:.85rem; white-space:nowrap;">🔍 Filter Type:</label>
                 <select id="actionCategoryFilter" style="padding:6px 12px; border-radius:20px; border:1px solid #bdd3e6; font-weight:700; color:#0b3d91; background:white; outline:none; cursor:pointer;">
-    <option value="all">All Equipment</option>
-    <option value="fridge">🧊 Fridge / Freezer</option>
-    <option value="ac">❄️ Air Conditioner</option>
-    <option value="electrical">⚡ Electrical</option>
-    <option value="biomedical">🏥 Biomedical</option>
-    <option value="ups">🔋 UPS</option>
-    <option value="laundry">🧺 Laundry</option>
-    <option value="compressor">🌬️ Air Compressor</option>
-    <option value="vacuum">🌀 Vacuum System</option>
-    <option value="wastewater">💧 Waste Water</option>
-    <option value="generator">🔌 Generators</option>
-    <option value="mortuary">⚰️ Mortuary</option>
-    <option value="incinerator">🔥 Incinerators</option>
-    <option value="lightning">⚡ Lightening</option>
-    <option value="access_control">🚪 Access Control</option>
-    <option value="equipment">📦 Other</option>
-</select>
+                    <option value="all">All Equipment</option>
+                    <option value="fridge">🧊 Fridge / Freezer</option>
+                    <option value="ac">❄️ Air Conditioner</option>
+                    <option value="electrical">⚡ Electrical</option>
+                    <option value="biomedical">🏥 Biomedical</option>
+                    <option value="ups">🔋 UPS</option>
+                    <option value="laundry">🧺 Laundry</option>
+                    <option value="compressor">🌬️ Air Compressor</option>
+                    <option value="vacuum">🌀 Vacuum System</option>
+                    <option value="wastewater">💧 Waste Water</option>
+                    <option value="generator">🔌 Generators</option>
+                    <option value="mortuary">⚰️ Mortuary</option>
+                    <option value="incinerator">🔥 Incinerators</option>
+                    <option value="lightning">⚡ Lightening</option>
+                    <option value="access_control">🚪 Access Control</option>
+                    <option value="equipment">📦 Other</option>
+                </select>
+            </div>
 
-            <button class="btn-pdf" id="pdfBtn"><span>📄</span> Export Current as PDF</button>
-            <button class="btn-pdf-all" id="historyPdfBtn"><span>📚</span> Download My PMs (Cloud)</button>
-            <button class="btn-pdf-all" id="eqPmDownloadBtn" style="background:#0b3d91;"><span>📥</span> Download PM
-                Cards by Equipment</button>
-            <button class="btn-pdf-all" id="analysisBtn" style="background:#0b6b3a;"><span>📊</span> PM Analysis (Period
-                + Dept)</button>
-            <button class="btn-sync" id="syncBtn"><span>🔄</span> Sync pending (<span
-                    id="pendingCount">0</span>)</button>
-            <button class="btn-secondary" id="resetBtn">⟲ Reset form</button>
+            <!-- ✅ ALL DOWNLOADS IN ONE DROPDOWN (same IDs, so all existing code keeps working) -->
+            <div class="dl-dropdown">
+                <button type="button" class="dl-toggle">📥 Downloads ▾</button>
+                <div class="dl-menu">
+                    <button type="button" id="pdfBtn"><span>📄</span> Export Current as PDF</button>
+                    <button type="button" id="historyPdfBtn"><span>📚</span> Download My PMs (Cloud)</button>
+                    <button type="button" id="eqPmDownloadBtn"><span>📥</span> Download PM Cards by Equipment</button>
+                    <button type="button" id="analysisBtn"><span>📊</span> PM Analysis (Period + Dept)</button>
+                </div>
+            </div>
+
+            <button class="btn-sync" id="syncBtn" style="padding:14px 26px;"><span>🔄</span> Sync pending (<span id="pendingCount">0</span>)</button>
+            <button class="btn-secondary" id="resetBtn" style="padding:14px 26px;">⟲ Reset form</button>
         </div>
 
 
@@ -19634,6 +19657,7 @@ const itemsToCheck = isAC ? AC_ITEMS : FRIDGE_ITEMS;
                 doc.text('Signature', mL + 3, sigBoxY + 33);
 
                 // Apply footers to all pages AFTER adding signature
+                const totalPages = doc.internal.getNumberOfPages();
                 for (let p = 1; p <= totalPages; p++) {
                     doc.setPage(p);
                     drawChubFooter(doc, p, totalPages);
@@ -31158,7 +31182,16 @@ async function renderMonOverride_() {
             });
         }
     </script>
-   
+    
+    <script>
+document.addEventListener('click', function (e) {
+    document.querySelectorAll('.dl-dropdown').forEach(function (dd) {
+        var tg = e.target.closest('.dl-toggle');
+        if (tg && dd.contains(tg)) { dd.classList.toggle('open'); return; }
+        dd.classList.remove('open');
+    });
+});
+</script>
 </body>
 
 </html>
