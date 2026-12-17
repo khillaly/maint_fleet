@@ -11499,6 +11499,7 @@ filterOwnerSelectForDomain(document.getElementById('newRefOwner'));
                 const wg = document.querySelector('#newRefWorkingGroup input[value="Working"]');
                 if (wg) wg.checked = true;
                 syncWorkingGroupUI('newRef');
+                nwMount_('newRef', null);
                 PENDING_NEW_REF_PHOTO = '';
                 const prev = document.getElementById('newRefPhotoPreview');
                 if (prev) prev.innerHTML = '<span>📷</span>';
@@ -11573,6 +11574,7 @@ if (_isBioDept && _catChosen !== 'biomedical' && _catChosen !== 'equipment') {
         return;
     }
 }
+                const nwErr = nwValidate_('newRef'); if (nwErr) { alert(nwErr); return; }
                 const btn = document.getElementById('addRefSave');
                 const orig = btn.innerHTML;
                 btn.disabled = true;
@@ -11607,6 +11609,7 @@ if (_isBioDept && _catChosen !== 'biomedical' && _catChosen !== 'equipment') {
 
                     const res = await addInventoryItemToCloud(newRef, currentLoggedInName);
                     newRef._docId = res.id;
+                    await nwSave_('newRef', res.id, ws);
                     if (isLabDept_(dept)) await labSave_(res.id, labCollect_('newRef'));
 
                     if (PENDING_NEW_REF_PHOTO && res.id) {
@@ -11777,6 +11780,7 @@ document.getElementById('editRefTypeManual')?.addEventListener('input', () => {
                 const r = document.querySelector(`#editRefWorkingGroup input[value="${ws}"]`);
                 if (r) r.checked = true;
                 syncWorkingGroupUI('editRef');
+                await nwMount_('editRef', ref);
                 PENDING_EDIT_REF_PHOTO = ref.photo || null;
                 PENDING_EDIT_REF_PHOTO_CHANGED = false;
                 const prev = document.getElementById('editRefPhotoPreview');
@@ -11835,6 +11839,7 @@ document.getElementById('editRefTypeManual')?.addEventListener('input', () => {
                 if (!updated.tag || !updated.dept || !updated.loc || !updated.brand || !updated.model) {
                     alert('Please fill all required fields.'); return;
                 }
+                const nwErr = nwValidate_('editRef'); if (nwErr) { alert(nwErr); return; }
                 if (normalizeText(updated.tag) !== normalizeText(original.tag)) {
                     const clash = await findEquipmentByTag(updated.tag);
                     if (clash && clash._docId !== original._docId) {
@@ -11856,6 +11861,7 @@ document.getElementById('editRefTypeManual')?.addEventListener('input', () => {
         await saveBioChecklist(updated.type, parsed, updated.equipCategory);
     }
     const res = await editInventoryItemInCloud(original, updated, currentLoggedInName);
+                    await nwSave_('editRef', res.id, updated.workingStatus);
                     if (isLabDept_(updated.dept)) await labSave_(res.id, labCollect_('editRef'));
                     if (PENDING_EDIT_REF_PHOTO_CHANGED && res.id) {
                         await saveEquipmentPhoto(res.id, PENDING_EDIT_REF_PHOTO || '');
@@ -13188,6 +13194,8 @@ if (otherCard) otherCard.style.display = isInfraIC ? 'block' : 'none';
                         <div style="font-size:.78rem;color:#5b7b96;margin-top:2px;">Current equipment status</div>
                     </div>`;
                 }
+
+                if (eqData && eqData.id) wsBanner += await nwPublicHtml_(eqData);
 
                 // If NO PM records exist, but the equipment exists in inventory, show its details!
                 if (!records.length) {
@@ -26845,6 +26853,154 @@ const curs = curAll.filter(c =>
     }
     btn.disabled = false; btn.innerHTML = o;
 });
+/* ============================================================
+   🔴 NOT WORKING: root cause, corrective action plan & repair history
+   ============================================================ */
+const NW_KEY = id => 'NWInfo_' + id;
+window.__nwOrig = window.__nwOrig || {};
+const NW_LABEL = { not_working: '🔴 Marked NOT WORKING', updated: '✏️ Plan updated', repaired: '✅ Repaired' };
+
+async function nwLoad_(id) {
+    try {
+        const raw = id ? await firestoreConfigGet(NW_KEY(id)) : null;
+        const d = raw ? JSON.parse(raw) : {};
+        return { open: d.open || null, logs: Array.isArray(d.logs) ? d.logs : [] };
+    } catch (e) { return { open: null, logs: [] }; }
+}
+
+function nwHistHtml_(logs) {
+    if (!logs.length) return '';
+    return '<div style="font-weight:700;color:#12405e;font-size:.82rem;margin:10px 0 6px;">📜 Previous failures / repairs</div>' +
+        logs.slice(-5).reverse().map(l => `<div style="font-size:.8rem;border-left:3px solid ${l.type === 'repaired' ? '#1b6b3f' : '#b33a3a'};padding:4px 10px;margin-bottom:4px;background:#fff;border-radius:6px;">
+            <strong>${NW_LABEL[l.type] || escapeHtml(l.type)}</strong> · ${formatDateOnly(l.at)} · ${escapeHtml(l.by || '—')}
+            ${l.rootCause ? '<br>Cause: ' + escapeHtml(l.rootCause) : ''}${l.actionPlan ? '<br>Plan: ' + escapeHtml(l.actionPlan) : ''}${l.notes ? '<br>Repair: ' + escapeHtml(l.notes) : ''}</div>`).join('');
+}
+
+function nwSync_(p) {
+    const box = document.getElementById(p + 'NwBox'); if (!box) return;
+    const v = (document.querySelector('#' + p + 'WorkingGroup input:checked') || {}).value || 'Working';
+    const o = window.__nwOrig[p] || { status: 'Working', data: { logs: [] } };
+    const nw = v === 'Not Working', rep = v === 'Working' && o.status === 'Not Working';
+    document.getElementById(p + 'NwFail').style.display = nw ? 'block' : 'none';
+    document.getElementById(p + 'NwFix').style.display = rep ? 'block' : 'none';
+    box.style.display = (nw || rep || (o.data.logs || []).length) ? 'block' : 'none';
+}
+
+async function nwMount_(p, ref) {
+    const grp = document.getElementById(p + 'WorkingGroup'); if (!grp) return;
+    let box = document.getElementById(p + 'NwBox');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = p + 'NwBox';
+        box.style.cssText = 'display:none;background:#fff5f5;border:1.5px solid #f0b8b8;border-radius:16px;padding:14px 16px;margin-bottom:16px;';
+        box.innerHTML = `
+          <div id="${p}NwFail">
+            <div style="font-weight:800;color:#8f2929;margin-bottom:8px;">🔴 This equipment is NOT working — explain why</div>
+            <div class="field-group"><label for="${p}NwCause">Root cause (why is it not working?) *</label>
+              <textarea id="${p}NwCause" class="remark-input" rows="2" placeholder="e.g. Compressor burnt, thermostat faulty, power supply failure…"></textarea></div>
+            <div class="field-group" style="margin-bottom:0;"><label for="${p}NwPlan">Preferable corrective action plan *</label>
+              <textarea id="${p}NwPlan" class="remark-input" rows="2" placeholder="e.g. Replace compressor (order spare), test, then re-commission…"></textarea></div>
+          </div>
+          <div id="${p}NwFix" style="display:none;">
+            <div style="font-weight:800;color:#1b6b3f;margin-bottom:8px;">✅ Equipment is back to Working — record the repair</div>
+            <div class="field-group" style="margin-bottom:0;"><label for="${p}NwRepair">What was done to repair it? *</label>
+              <textarea id="${p}NwRepair" class="remark-input" rows="2" placeholder="e.g. Compressor replaced, gas refilled, tested at 4 °C for 24 h"></textarea></div>
+          </div>
+          <div id="${p}NwHist"></div>`;
+        grp.closest('.field-group').insertAdjacentElement('afterend', box);
+        grp.addEventListener('change', () => nwSync_(p));
+    }
+    const status = (ref && ref.workingStatus) || 'Working';
+    const data = (ref && ref._docId) ? await nwLoad_(ref._docId) : { open: null, logs: [] };
+    window.__nwOrig[p] = { status, data };
+    document.getElementById(p + 'NwCause').value = (status === 'Not Working' && data.open) ? data.open.rootCause : '';
+    document.getElementById(p + 'NwPlan').value = (status === 'Not Working' && data.open) ? data.open.actionPlan : '';
+    document.getElementById(p + 'NwRepair').value = '';
+    document.getElementById(p + 'NwHist').innerHTML = nwHistHtml_(data.logs);
+    nwSync_(p);
+}
+
+function nwValidate_(p) {
+    const v = (document.querySelector('#' + p + 'WorkingGroup input:checked') || {}).value || 'Working';
+    const o = window.__nwOrig[p] || { status: 'Working' };
+    const g = id => ((document.getElementById(p + id) || {}).value || '').trim();
+    if (v === 'Not Working') {
+        if (!g('NwCause')) return '⚠️ Please write the ROOT CAUSE of why this equipment is not working.';
+        if (!g('NwPlan')) return '⚠️ Please write the preferable CORRECTIVE ACTION PLAN.';
+    } else if (o.status === 'Not Working' && !g('NwRepair')) {
+        return '⚠️ The equipment is now Working — please describe the repair that was done.';
+    }
+    return '';
+}
+
+async function nwSave_(p, docId, status) {
+    try {
+        if (!docId) return;
+        const o = window.__nwOrig[p] || { status: 'Working', data: { open: null, logs: [] } };
+        const g = id => ((document.getElementById(p + id) || {}).value || '').trim();
+        const d = { open: o.data.open || null, logs: (o.data.logs || []).slice() };
+        const now = new Date().toISOString(), by = currentLoggedInName;
+        if (status === 'Not Working') {
+            const rootCause = g('NwCause'), actionPlan = g('NwPlan');
+            if (o.status !== 'Not Working' || !d.open) {
+                d.open = { rootCause, actionPlan, by, at: now };
+                d.logs.push({ type: 'not_working', at: now, by, rootCause, actionPlan });
+            } else if (d.open.rootCause !== rootCause || d.open.actionPlan !== actionPlan) {
+                d.open = Object.assign({}, d.open, { rootCause, actionPlan });
+                d.logs.push({ type: 'updated', at: now, by, rootCause, actionPlan });
+            } else return;
+        } else if (o.status === 'Not Working') {
+            d.logs.push({ type: 'repaired', at: now, by, rootCause: d.open ? d.open.rootCause : '', actionPlan: d.open ? d.open.actionPlan : '', notes: g('NwRepair') });
+            d.open = null;
+        } else return;
+        const ok = await firestoreConfigSet(NW_KEY(docId), JSON.stringify(d), 'application/json', 'nw.json');
+        if (!ok) toast('Root-cause record could not be saved.', 'warn');
+    } catch (e) { console.warn('[nwSave_]', e); }
+}
+
+/* ---- shown on the PUBLIC QR page ---- */
+async function nwPublicHtml_(eq) {
+    try {
+        if (!eq || !eq.id) return '';
+        const d = await nwLoad_(eq.id);
+        let cur = [];
+        try {
+            const snap = await window.FB.getDocs(window.FB.query(window.FB.collection(window.FB.db, 'curativeRequests'),
+                window.FB.where('tag', '==', eq.tag)));
+            cur = snap.docs.map(x => x.data());
+        } catch (e) { }
+        const isNW = normalizeText(eq.workingStatus) === 'NOT WORKING';
+        let h = '';
+        if (isNW) {
+            h += `<div class="info-card" style="border:2px solid #b33a3a;background:#fff5f5;">
+                <h2 style="color:#8f2929;">🔍 Why it is not working</h2>
+                ${d.open ? `
+                <div class="info-row"><span class="k">Root cause</span><span class="v">${escapeHtml(d.open.rootCause)}</span></div>
+                <div class="info-row"><span class="k">Corrective action plan</span><span class="v">${escapeHtml(d.open.actionPlan)}</span></div>
+                <div class="info-row"><span class="k">Reported</span><span class="v">${formatDateOnly(d.open.at)} · ${escapeHtml(d.open.by || '—')}</span></div>`
+                : '<div style="color:#7a5300;">Root cause not recorded yet.</div>'}
+            </div>`;
+        }
+        const items = [];
+        d.logs.forEach(l => items.push({ at: l.at, l }));
+        cur.forEach(c => items.push({ at: c.completedAt || c.reportedAt, c }));
+        items.sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0));
+        if (items.length) {
+            h += `<div class="info-card"><h2>🛠️ Failure &amp; Repair History <span class="jc-count">${items.length}</span></h2>` +
+                items.map(it => {
+                    if (it.l) {
+                        const l = it.l, good = l.type === 'repaired';
+                        return `<div class="jc-item ${good ? 'ok' : 'bad'}"><span>${good ? '✅' : '🔴'}</span><span><strong>${NW_LABEL[l.type] || escapeHtml(l.type)}</strong> — ${formatDateOnly(l.at)} · ${escapeHtml(l.by || '—')}
+                            ${l.rootCause ? '<br>Cause: ' + escapeHtml(l.rootCause) : ''}${l.actionPlan ? '<br>Plan: ' + escapeHtml(l.actionPlan) : ''}${l.notes ? '<br><em>Repair: ' + escapeHtml(l.notes) + '</em>' : ''}</span></div>`;
+                    }
+                    const c = it.c, done = c.status === 'completed' || c.status === 'verified';
+                    return `<div class="jc-item ${done ? 'ok' : 'bad'}"><span>🔧</span><span><strong>Curative job</strong> — ${formatDateOnly(c.completedAt || c.reportedAt)} · ${escapeHtml(String(c.status || '').replace(/_/g, ' '))}
+                        <br>Problem: ${escapeHtml(c.issue || '—')}${c.assignedTo ? '<br>Technician: ' + escapeHtml(c.assignedTo) : ''}${c.technicianNotes ? '<br><em>Work done: ' + escapeHtml(c.technicianNotes) + '</em>' : ''}</span></div>`;
+                }).join('') + '</div>';
+        }
+        return h;
+    } catch (e) { return ''; }
+}
             document.addEventListener('DOMContentLoaded', async () => {
                 document.querySelectorAll('.collapsible-card > .card-header').forEach(h => {
                     h.addEventListener('click', function (e) {
